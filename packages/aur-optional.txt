@@ -1,0 +1,22 @@
+# Optional AUR packages (only installed by the TUI/installer when explicitly
+# selected AND yay/paru is available). One per line; '#' comments ignored.
+# These mirror the live machine; none are hard requirements.
+
+# Newer Quickshell build (arch extra ships 0.3.x; uncomment talk in install docs)
+#quickshell-git
+
+# Browser bound to Super+B in hyprland.lua
+brave-bin
+
+# Spotify + Spicetify (the TUI 'spotify' component then deploys adblockify,
+# the ProductState patch, and the daily auto-update timer; Spotify itself
+# is proprietary — AUR 'spotify' or the Flathub flatpak both work)
+#spotify
+#spicetify-cli
+
+# Cursor theme referenced by XCURSOR_THEME=Qogir-Dark (live: eos-qogir-icons
+# from EndeavourOS repos; on plain Arch use an AUR Qogir cursor theme instead)
+#qogir-cursor-theme
+
+# Fallback downloads if the bundled fonts/MaterialSymbolsRounded.ttf is removed
+#ttf-material-symbols-variable

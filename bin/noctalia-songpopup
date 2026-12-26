@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+playerctl --follow metadata --format "{{title}}" | while read -r _; do t=$(playerctl metadata title); a=$(playerctl metadata artist); u=$(playerctl metadata mpris:artUrl); [ "$t$a" = "$l" ] && continue; l="$t$a"; i=audio-x-generic; case "$u" in file://*) i="${u#file://}";; http*) curl -sfL --max-time 5 "$u" -o "$XDG_RUNTIME_DIR/np.img" && i="$XDG_RUNTIME_DIR/np.img";; esac; notify-send -a "Now Playing" -i "$i" "$t" "$a"; done

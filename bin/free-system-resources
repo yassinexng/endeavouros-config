@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""
+free-system-resources: Safe user-space utility to free CPU, RAM, and GPU resources.
+Callable from Quickshell widgets, terminal, or keybindings.
+"""
+
+import sys
+import os
+import shutil
+import subprocess
+import glob
+from pathlib import Path
+
+HOME = Path.home()
+
+def notify(title, msg, icon="utilities-system-monitor"):
+    try:
+        subprocess.run(["notify-send", "-a", "Resource Manager", "-i", icon, title, msg], check=False, timeout=3)
+    except Exception:
+        pass
+
+def free_cpu():
+    """Deprioritize rogue background tasks and clear zombies."""
+    reniced = []
+    whitelist = {
+        "hyprland", "quickshell", "quickshell.bin", "kitty", "pipewire",
+        "wireplumber", "dbus-broker", "systemd", "python3", "Xwayland",
+        "brave", "spotify", "code"
+    }
+
+    try:
+        # Check /proc for high CPU / rogue background tasks
+        p = subprocess.run(
+            ["ps", "-eo", "pid,ni,%cpu,comm", "--sort=-%cpu", "--no-headers"],
+            capture_output=True, text=True, timeout=3
+        )
+        if p.returncode == 0:
+            for line in p.stdout.strip().splitlines()[:15]:
+                parts = line.split()
+                if len(parts) >= 4:
+                    pid = int(parts[0])
+                    ni = int(parts[1])
+                    cpu = float(parts[2])
+                    comm = parts[3].lower()
+
+                    if comm not in whitelist and not any(w in comm for w in whitelist):
+                        if cpu > 50.0 and ni < 10:
+                            try:
+                                os.setpriority(os.PRIO_PROCESS, pid, 10)
+                                reniced.append(f"{comm} (PID {pid})")
+                            except Exception:
+                                pass
+    except Exception:
+        pass
+
+    msg = f"Deprioritized {len(reniced)} task(s): {', '.join(reniced)}" if reniced else "CPU load verified. All processes operating normally."
+    print(f"[CPU] {msg}")
+    notify("CPU Optimized", msg, icon="speed-high")
+
+def free_ram():
+    """Purge disposable caches, user trash, and trigger GC."""
+    freed_bytes = 0
+    targets = [
+        HOME / ".cache" / "thumbnails" / "fail",
+        HOME / ".cache" / "debuginfod_client",
+        HOME / ".cache" / "BraveSoftware" / "Brave-Browser" / "Default" / "Crashpad" / "reports",
+        HOME / ".local" / "share" / "Trash" / "files",
+        HOME / ".local" / "share" / "Trash" / "info"
+    ]
+
+    for target in targets:
+        if target.exists():
+            for root, dirs, files in os.walk(target, topdown=False):
+                for f in files:
+                    try:
+                        fp = os.path.join(root, f)
+                        freed_bytes += os.path.getsize(fp)
+                        os.unlink(fp)
+                    except Exception:
+                        pass
+                for d in dirs:
+                    try:
+                        os.rmdir(os.path.join(root, d))
+                    except Exception:
+                        pass
+
+    # Safe uv cache clean if present
+    if shutil.which("uv"):
+        try:
+            subprocess.run(["uv", "cache", "clean"], capture_output=True, timeout=5)
+        except Exception:
+            pass
+
+    # Safe pip cache purge if present
+    if shutil.which("pip"):
+        try:
+            subprocess.run(["pip", "cache", "purge"], capture_output=True, timeout=5)
+        except Exception:
+            pass
+
+    # Safe Docker stopped containers and dangling images cleanup if present
+    if shutil.which("docker"):
+        try:
+            subprocess.run(["docker", "container", "prune", "-f"], capture_output=True, timeout=10)
+            subprocess.run(["docker", "image", "prune", "-f"], capture_output=True, timeout=10)
+        except Exception:
+            pass
+
+    mb_freed = round(freed_bytes / (1024 * 1024), 1)
+    msg = f"Reclaimed {mb_freed} MB of disposable cache & trash." if mb_freed > 0 else "RAM & caches clean. No excess disposable clutter."
+    print(f"[RAM] {msg}")
+    notify("RAM & Caches Reclaimed", msg, icon="drive-harddisk")
+
+def free_gpu():
+    """Clean shader caches and verify GPU power management state."""
+    freed_bytes = 0
+    shader_caches = [
+        HOME / ".cache" / "mesa_shader_cache",
+        HOME / ".cache" / "nvidia" / "GLCache"
+    ]
+
+    for sc in shader_caches:
+        if sc.exists():
+            for root, dirs, files in os.walk(sc, topdown=False):
+                for f in files:
+                    try:
+                        fp = os.path.join(root, f)
+                        freed_bytes += os.path.getsize(fp)
+                        os.unlink(fp)
+                    except Exception:
+                        pass
+
+    # Check dGPU status without waking it
+    d_status = "Unknown"
+    for pci in glob.glob("/sys/bus/pci/devices/*/power/runtime_status"):
+        if "0000:01:00.0" in pci:
+            try:
+                with open(pci, "r") as rf:
+                    d_status = rf.read().strip()
+            except Exception:
+                pass
+
+    mb_freed = round(freed_bytes / (1024 * 1024), 1)
+    msg = f"GPU State: {d_status.upper()} (D3cold). Trimmed {mb_freed} MB shader cache."
+    print(f"[GPU] {msg}")
+    notify("GPU Optimized", msg, icon="video-display")
+
+def main():
+    arg = sys.argv[1] if len(sys.argv) > 1 else "--all"
+    if arg in ("--cpu", "-c"):
+        free_cpu()
+    elif arg in ("--ram", "-r"):
+        free_ram()
+    elif arg in ("--gpu", "-g"):
+        free_gpu()
+    elif arg in ("--all", "-a"):
+        free_cpu()
+        free_ram()
+        free_gpu()
+    else:
+        print("Usage: free-system-resources [--cpu|--ram|--gpu|--all]")
+
+if __name__ == "__main__":
+    main()

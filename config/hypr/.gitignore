@@ -1,0 +1,5 @@
+# Ignore home backup directory and lua backup files
+BACKUP/
+hyprland.lua.bak*
+hyprland.lua.bak-*
+*.bak*

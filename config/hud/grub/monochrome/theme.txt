@@ -1,0 +1,77 @@
+# Oxocarbon GRUB theme (unified with ~/.config/hud/tokens.json palette)
+# Fonts and graphics in this directory are loaded automatically by grub-mkconfig.
+
+title-text: ""
+desktop-color: "#161616"
+desktop-image: "background.png"
+terminal-font: "DejaVu Sans Regular 12"
+
+# ---------------------------------------------------------------- header
++ label {
+    top = 11%
+    left = 0
+    width = 100%
+    height = 36
+    align = "center"
+    text = "ENDEAVOUROS"
+    font = "DejaVu Sans Bold 24"
+    color = "#f2f4f8"
+}
+
++ label {
+    top = 16%
+    left = 0
+    width = 100%
+    height = 20
+    align = "center"
+    text = "Select an operating system"
+    font = "DejaVu Sans Regular 12"
+    color = "#8d8d8d"
+}
+
+# ---------------------------------------------------------------- menu
++ boot_menu {
+    left = 25%
+    top = 30%
+    width = 50%
+    height = 42%
+    item_font = "DejaVu Sans Regular 16"
+    selected_item_font = "DejaVu Sans Bold 16"
+    item_color = "#c6c6c6"
+    selected_item_color = "#08bdba"
+    item_height = 44
+    item_padding = 18
+    item_spacing = 6
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 0
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = false
+}
+
+# ---------------------------------------------------------------- countdown
++ progress_bar {
+    id = "__timeout__"
+    left = 30%
+    top = 81%
+    width = 40%
+    height = 18
+    font = "DejaVu Sans Regular 12"
+    text_color = "#8d8d8d"
+    fg_color = "#08bdba"
+    bg_color = "#202020"
+    border_color = "#202020"
+    text = "@TIMEOUT_NOTIFICATION_SHORT@"
+}
+
+# ---------------------------------------------------------------- footer
++ label {
+    top = 100%-30
+    left = 0
+    width = 100%
+    height = 20
+    text = "@KEYMAP_MIDDLE@"
+    align = "center"
+    font = "DejaVu Sans Regular 10"
+    color = "#6f6f6f"
+}

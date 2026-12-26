@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# SUPER+ALT+P: open phone mirror if none; focus it if unfocused; toggle workspace if focused.
+set -u
+if hyprctl -j activewindow | python3 -c 'import sys,json; w=json.load(sys.stdin); sys.exit(not (w.get("class")=="scrcpy" and w["title"].startswith("PhoneBridge · REAL") and w["workspace"]["name"]=="special:phone"))'; then
+  hyprctl dispatch 'hl.dsp.workspace.toggle_special("phone")'
+else
+  "$HOME/.local/bin/phonectl" open --json || notify-send 'PhoneBridge' 'Check Phone connection and authorization'
+fi

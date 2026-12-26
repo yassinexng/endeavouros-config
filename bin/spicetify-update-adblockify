@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+state=$HOME/.local/state/spice-maint
+cli=$HOME/.spicetify/spicetify
+config=$HOME/.config/spicetify
+extension=$config/Extensions/adblock.js
+apps=$HOME/.local/share/flatpak/app/com.spotify.Client/x86_64/stable/active/files/extra/share/spotify/Apps
+mkdir -p "$state"
+
+if [[ ${1:-} != --launch ]]; then
+    # Only stage downloads. No changes to an active player or its files.
+    work=$(mktemp -d "$state/download.XXXXXXXX")
+    trap 'rm -rf -- "$work"' EXIT
+    fetch=(curl -fsSL --proto '=https' --connect-timeout 6 --max-time 45)
+    "${fetch[@]}" https://raw.githubusercontent.com/rxri/spicetify-extensions/main/adblock/adblock.js -o "$work/adblock.js"
+    grep -q adblockify "$work/adblock.js"
+    node --check "$work/adblock.js"
+    mv "$work/adblock.js" "$state/adblock.js"
+    "${fetch[@]}" https://api.github.com/repos/spicetify/cli/releases/latest -o "$work/release"
+    version=$(jq -er '.tag_name | ltrimstr("v")' "$work/release")
+    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+    current=$("$cli" -v)
+    if [[ $version != "$current" ]] && sort -VC < <(printf '%s\n' "$current" "$version"); then
+        name=spicetify-$version-linux-amd64.tar.gz
+        digest=$(jq -er --arg name "$name" '.assets[] | select(.name==$name) | .digest | ltrimstr("sha256:")' "$work/release")
+        [[ $digest =~ ^[0-9a-f]{64}$ ]]
+        "${fetch[@]}" "https://github.com/spicetify/cli/releases/download/v$version/$name" -o "$work/cli.tgz"
+        printf '%s  %s\n' "$digest" "$work/cli.tgz" | sha256sum -c -
+        flock "$state/deploy.lock" mv "$work/cli.tgz" "$state/pending.tgz"
+    fi
+    exit 0
+fi
+
+exec 9>"$state/deploy.lock"
+flock 9
+if pgrep -u "$UID" -x spotify >/dev/null; then exit 0; fi
+exec >"$state/launch.log" 2>&1
+[[ -d $apps && -x $cli ]]
+if [[ -f $state/adblock.js ]] && ! cmp -s "$state/adblock.js" "$extension"; then
+    install -m600 "$state/adblock.js" "$extension.new"
+    mv "$extension.new" "$extension"
+fi
+if [[ -f $state/pending.tgz ]] || ! grep -qs 'extensions/adblock.js' "$apps/xpui/index.html" || ! grep -qs 'extensions/marketplace/extension.js' "$apps/xpui/index.html"; then
+    save=$(mktemp -d "$state/rollback.XXXXXXXX")
+    cp -a --reflink=auto "$apps" "$HOME/.spicetify" "$HOME/.local/state/spicetify" "$config/config-xpui.ini" "$save/"
+    rollback() {
+        trap - ERR
+        for path in "$apps" "$HOME/.spicetify" "$HOME/.local/state/spicetify" "$config/config-xpui.ini"; do
+            if [[ -e $path ]]; then mv "$path" "$save/failed-${path##*/}"; fi
+            mv "$save/${path##*/}" "$path"
+        done
+        if [[ -f $state/pending.tgz ]]; then mv "$state/pending.tgz" "$save/"; fi
+        exit 1
+    }
+    trap rollback ERR
+    if ! grep -Eq '^extensions[[:space:]]*=.*(\|| )adblock\.js(\||$)' "$config/config-xpui.ini"; then
+        "$cli" config extensions adblock.js
+    fi
+    if [[ -f $state/pending.tgz ]]; then
+        tar -xzf "$state/pending.tgz" -C "$HOME/.spicetify" --no-same-owner
+        if [[ -f $apps/xpui/index.html ]]; then "$cli" restore -n; fi
+        "$cli" backup apply -n
+    elif [[ -f $apps/xpui.spa ]]; then
+        "$cli" backup apply -n
+    else
+        "$cli" apply -n
+    fi
+    "$HOME/.local/bin/spice-deploy" "$apps/xpui" "$extension"
+    trap - ERR
+    rm -f "$state/pending.tgz"
+    rm -rf -- "$save"
+else
+    "$HOME/.local/bin/spice-deploy" "$apps/xpui" "$extension"
+fi

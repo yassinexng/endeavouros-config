@@ -1,0 +1,4 @@
+#!/bin/sh
+# Block commits containing personal identifiers (see bin/ink-privacy-guard).
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec python3 bin/ink-privacy-guard --staged

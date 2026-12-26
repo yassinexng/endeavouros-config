@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# vmon-on: Creates 1024x768 headless output in Hyprland, launches zero-friction local wayvnc,
+# establishes reverse SSH tunnel to desktop, writes pairing info, and dispatches desktop viewer.
+set -euo pipefail
+
+DESKTOP_IP="${INK_DESKTOP_IP:?Set INK_DESKTOP_IP locally for virtual monitor support}"
+GATEWAY_IP="${INK_GATEWAY_IP:?Set INK_GATEWAY_IP locally for virtual monitor support}"
+PORT=5900
+PAIRING_DIR="${INK_PAIRING_DIR:-$HOME/.local/state/vmon/pairing}"
+STATE_DIR="$HOME/.local/state/homenet/vmon"
+
+mkdir -p "$STATE_DIR"
+
+# 1. Home LAN check (timeout 3, non-blocking)
+if ! (ip route 2>/dev/null | grep -q "${GATEWAY_IP%.*}." && timeout 3 ping -c 1 -W 3 "$GATEWAY_IP" >/dev/null 2>&1); then
+    echo "Off home LAN"
+    noctalia msg notification-show "Second monitor" "home LAN only" 2>/dev/null || notify-send "Second monitor" "home LAN only" || true
+    exit 1
+fi
+
+# 2. Clean previous session if running
+if timeout 3 hyprctl monitors 2>/dev/null | grep -q 'HEADLESS' || timeout 3 pgrep -x wayvnc.bin >/dev/null 2>&1 || timeout 3 pgrep -x wayvnc >/dev/null 2>&1; then
+    "$HOME/.local/bin/vmon-off" >/dev/null 2>&1 || true
+    sleep 0.5
+fi
+
+# 3. Create headless output in Hyprland
+hyprctl output create headless >/dev/null 2>&1 || true
+sleep 0.5
+
+# Detect headless monitor name
+HL_NAME=$(hyprctl monitors 2>/dev/null | grep -o 'HEADLESS-[0-9]\+' | tail -1 || true)
+if [ -z "$HL_NAME" ]; then
+    echo "Failed to create or detect headless output"
+    exit 1
+fi
+
+# Place right of the primary output at native 1024x768 scale 1 to match the desktop monitor
+hyprctl eval "hl.monitor({ output = '$HL_NAME', mode = '1024x768@60', position = '1920x0', scale = 1 })" >/dev/null 2>&1 || true
+sleep 1
+
+# 4. Write zero-auth config (tunnel itself is encrypted & authenticated via ed25519)
+CONFIG="$STATE_DIR/wayvnc.conf"
+cat > "$CONFIG" << 'EOF'
+enable_auth=false
+EOF
+chmod 600 "$CONFIG"
+rm -f "$STATE_DIR/wayvncctl" "/run/user/1000/wayvncctl"
+
+# 5. Start wayvnc bound to localhost with cursor rendering overlay
+nohup "$HOME/.local/bin/wayvnc" -r -S "$STATE_DIR/wayvncctl" -o "$HL_NAME" -C "$CONFIG" 127.0.0.1 "$PORT" >"$STATE_DIR/wayvnc.log" 2>&1 &
+disown
+sleep 1.5
+
+if ! (pgrep -x wayvnc.bin >/dev/null 2>&1 || pgrep -x wayvnc >/dev/null 2>&1); then
+    echo "wayvnc failed to start; check $STATE_DIR/wayvnc.log"
+    cat "$STATE_DIR/wayvnc.log" || true
+    "$HOME/.local/bin/vmon-off" || true
+    exit 1
+fi
+
+# 6. Establish reverse SSH tunnel to desktop (binds port 5900 directly on desktop localhost)
+pkill -f "ssh.*-R.*5900.*desktop" 2>/dev/null || true
+timeout 5 ssh -f -N -o ConnectTimeout=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -R "${PORT}:127.0.0.1:${PORT}" desktop 2>/dev/null || true
+
+# 7. Write pairing files for desktop
+if timeout 3 test -d "$PAIRING_DIR" 2>/dev/null; then
+    printf 'none\n' > "$PAIRING_DIR/vmon.pass"
+    chmod 644 "$PAIRING_DIR/vmon.pass"
+    printf '127.0.0.1:%d\nhost=127.0.0.1\nport=%d\noutput=%s\nresolution=1024x768\nauth=none\n' "$PORT" "$PORT" "$HL_NAME" > "$PAIRING_DIR/vmon.info"
+    chmod 644 "$PAIRING_DIR/vmon.info"
+    printf '[%s UTC] Reverse tunnel established: 127.0.0.1:%d -> desktop. vmon.info updated.\n' "$(date -u '+%F %T')" "$PORT" >> "$PAIRING_DIR/coordination.log" 2>/dev/null || true
+fi
+
+# 8. Start watchdog timer
+systemctl --user daemon-reload 2>/dev/null || true
+systemctl --user start vmon-watchdog.timer 2>/dev/null || true
+
+# 9. Update Noctalia button glyph to ON
+python3 -c "
+conf = '$HOME/.config/noctalia/config.toml'
+with open(conf, 'r') as f:
+    lines = f.readlines()
+in_sec = False
+out = []
+for line in lines:
+    if line.strip() in ['[widget.second-monitor]', '[widget.vmon]']:
+        in_sec = True
+    elif in_sec and line.strip().startswith('['):
+        in_sec = False
+    if in_sec and line.strip().startswith('glyph ='):
+        out.append('glyph = \"screen-share\"\n')
+    else:
+        out.append(line)
+with open(conf, 'w') as f:
+    f.writelines(out)
+" 2>/dev/null || true
+
+noctalia msg notification-show "Second monitor" "Active on $HL_NAME (1024x768 on desktop)" 2>/dev/null || notify-send "Second monitor" "Active on $HL_NAME" || true
+echo "Virtual monitor started on $HL_NAME (1024x768 ready on desktop via reverse SSH tunnel)."
+
+# 10. Launch vmon-view on desktop via SSH (3s timeout)
+if ! timeout 3 ssh -o ConnectTimeout=3 -o BatchMode=yes desktop '
+    systemctl --user stop vmon-session 2>/dev/null || true
+    systemctl --user reset-failed vmon-session 2>/dev/null || true
+    AUTH_FILE=$(ls -1 /run/user/1000/.mutter-Xwaylandauth* 2>/dev/null | head -1 || true)
+    systemd-run --user --unit=vmon-session -E DISPLAY=:0 -E XAUTHORITY="$AUTH_FILE" /usr/local/bin/vmon-view >/dev/null 2>&1 || systemd-run --user --unit=vmon-session -E DISPLAY=:0 -E XAUTHORITY="$AUTH_FILE" "$HOME/.local/bin/vmon-view" >/dev/null 2>&1
+' >/dev/null 2>&1; then
+    noctalia msg notification-show "Second monitor" "open vmon-view on the desktop" 2>/dev/null || notify-send "Second monitor" "open vmon-view on the desktop" || true
+fi

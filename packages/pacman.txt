@@ -1,0 +1,66 @@
+# Core Arch packages for the Hyprland + Quickshell "ii" setup.
+# One package per line; '#' comments and blank lines are ignored.
+# Installer installs only the missing ones with: sudo pacman -S --needed <pkgs>
+
+# Compositor + session
+hyprland
+hypridle
+hyprlock
+hyprpolkitagent
+xdg-desktop-portal-hyprland
+aquamarine
+
+# Shell (extra/quickshell 0.3.x works; live machine runs a newer local build.
+# For latest: install quickshell-git from AUR instead, see aur-optional.txt)
+quickshell
+qt6-base
+qt6-declarative
+qt6-svg
+qt6-wayland
+qt6-5compat
+qt6-positioning
+kirigami
+syntax-highlighting
+
+# Audio / media / brightness / power
+pipewire
+wireplumber
+playerctl
+brightnessctl
+power-profiles-daemon
+
+# Screenshot / clipboard / images
+grim
+slurp
+wl-clipboard
+imagemagick
+
+# Theming / wallpaper pipeline
+matugen
+cliphist
+cava
+
+# System services + tools
+networkmanager
+bluez
+bluez-utils
+gnome-keyring
+libnotify
+jq
+python
+python-pillow
+python-psutil
+git
+curl
+fontconfig
+
+# Terminals / file manager / browser defaults referenced by keybinds
+alacritty
+kitty
+dolphin
+
+# Fonts (JetBrainsMono Nerd Font is referenced by terminal + shell configs;
+# Google Sans Flex / Material Symbols Rounded are covered by fonts/ + AUR notes)
+ttf-jetbrains-mono-nerd
+noto-fonts
+inter-font

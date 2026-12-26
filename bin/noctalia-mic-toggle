@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Microphone Mute Toggle & Notification
+noctalia msg mic-mute 2>/dev/null || wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+if wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q "MUTED"; then
+    noctalia msg notification-show "Microphone" "Muted (Off)" 2>/dev/null || notify-send -a "Microphone" "Microphone" "Muted (Off)"
+else
+    noctalia msg notification-show "Microphone" "Unmuted (On)" 2>/dev/null || notify-send -a "Microphone" "Microphone" "Unmuted (On)"
+fi

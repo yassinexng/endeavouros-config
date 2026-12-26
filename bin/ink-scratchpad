@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if ! hyprctl clients -j 2>/dev/null | jq -e '.[] | select(.workspace.name == "special:term")' >/dev/null; then
+    hyprctl dispatch 'hl.dsp.exec_cmd("[workspace special:term silent] alacritty --class scratchpad-term")' >/dev/null
+    sleep 0.4
+fi
+hyprctl dispatch 'hl.dsp.workspace.toggle_special("term")' >/dev/null

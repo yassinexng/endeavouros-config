@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Piped input uses the Wayland-native wofi dmenu backend; interactive use opens Quickshell search.
+if [ -p /dev/stdin ]; then
+    if command -v wofi >/dev/null 2>&1; then
+        exec timeout 120 wofi --dmenu "$@"
+    elif command -v fzf >/dev/null 2>&1; then
+        exec timeout 120 fzf "$@"
+    else
+        printf 'dmenu: no backend available\n' >&2
+        exit 127
+    fi
+else
+    exec qs -c ii ipc call search toggle
+fi

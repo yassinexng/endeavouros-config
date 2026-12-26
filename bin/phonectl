@@ -1,0 +1,659 @@
+#!/usr/bin/env python3
+# PhoneBridge phonectl (user copy, shadows /usr/local/bin/phonectl via PATH).
+# Multi-path: authorized USB, Tailscale adb, trusted phone hotspot, LAN Wi-Fi
+# wireless debugging, and explicit KVM. Only reconnect on pinned networks.
+import os, sys, json, secrets, time, hashlib, subprocess, re, shutil, argparse, fcntl, grp
+from pathlib import Path
+from ipaddress import ip_address
+
+for _base in ("/opt/phonebridge/daemon", str(Path(__file__).resolve().parent.parent / "daemon")):
+    if Path(_base, "common.py").exists():
+        sys.path.insert(0, _base)
+        break
+from common import ROOT, config, atomic, read
+
+MUTATE = {"shell", "type", "key", "push", "install"}
+COMMANDS = ["status", "profiles", "open", "mirror", "virtual", "shot", "record", "shell",
+            "install", "push", "pull", "type", "key", "reconnect", "doctor", "pair", "hotspot"]
+CFG = None
+PHONE_SERIAL_SHA256 = os.environ.get('INK_PHONE_SERIAL_SHA256', '')
+HOTSPOT = os.environ.get('INK_HOTSPOT_UUID', '')
+TRANSPORT = {}
+
+
+def runtime():
+    p = Path(os.environ.get("XDG_RUNTIME_DIR", str(Path.home() / ".cache"))) / "phonebridge"
+    p.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if p.stat().st_uid != os.getuid() or p.stat().st_mode & 0o077:
+        raise ValueError("Check runtime permissions.")
+    return p
+
+
+def run(*args, timeout=7, ok=False):
+    r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    if r.returncode and not ok:
+        raise RuntimeError(str(args[0]) + " failed. Check pairing, path and permissions.")
+    return r.stdout.strip()
+
+
+def adb(serial, *args, timeout=7):
+    if serial in TRANSPORT:
+        return run('adb', '-t', TRANSPORT[serial], *args, timeout=timeout)
+    return run("adb", "-s", serial, *args, timeout=timeout)
+
+
+def adb_devices():
+    out = []
+    try:
+        txt = run("adb", "devices", ok=True)
+    except (OSError, RuntimeError):
+        return out
+    for line in txt.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == "device":
+            out.append(parts[0])
+    return out
+
+
+def hotspot_uuid():
+    return HOTSPOT or (CFG or {}).get('HOTSPOT_UUID', '')
+
+
+def default_gateway():
+    try:
+        hotspot = hotspot_uuid()
+        if not hotspot or run('nmcli','-g','GENERAL.CON-UUID','device','show','wlan0') != hotspot:
+            return None
+        if run('nmcli','-g','802-11-wireless-security.key-mgmt','con','show',hotspot) != 'sae':
+            return None
+        gateway = ip_address(run('nmcli','-g','IP4.GATEWAY','device','show','wlan0'))
+        if gateway.version == 4 and gateway.is_private and not (gateway.is_loopback or gateway.is_link_local or gateway.is_unspecified):
+            route = json.loads(run('ip','-j','route','get',str(gateway)))[0]
+            if route.get('dev') == 'wlan0' and 'gateway' not in route:
+                return str(gateway)
+    except Exception:
+        return None
+
+
+def prop(serial, name):
+    try:
+        return adb(serial, "shell", "getprop", name, timeout=4)
+    except Exception:
+        return ""
+
+
+def trusted_serial_hash():
+    return PHONE_SERIAL_SHA256 or (CFG or {}).get('PHONE_SERIAL_SHA256', '')
+
+
+def trusted_device():
+    return (CFG or {}).get('PHONE_DEVICE', '')
+
+
+def is_our_phone(serial):
+    if serial.startswith("emulator-"):
+        return serial == 'emulator-5580' and same_avd(serial, CFG['AVD'])
+    expected = trusted_serial_hash()
+    if not expected:
+        return False
+    device = trusted_device()
+    return (hashlib.sha256(prop(serial,'ro.serialno').encode()).hexdigest() == expected
+            and (not device or prop(serial,'ro.product.device') == device))
+
+
+def wifi_peer(c, peers):
+    # Use the direct IP of the authenticated Tailscale peer, never its UDP port.
+    for node in peers.values():
+        if (not node.get('Online') or 'tag:phone' not in (node.get('Tags') or [])
+                or c['PHONE_IP'] not in node.get('TailscaleIPs', [])):
+            continue
+        try:
+            host = ip_address((node.get('CurAddr') or '').rsplit(':',1)[0])
+            if host.version != 4 or not host.is_private or host.is_loopback or host.is_link_local:
+                continue
+            route = json.loads(run('ip','-j','-4','route','get',str(host)))[0]
+            if route.get('dev') == 'wlan0' and 'gateway' not in route:
+                return str(host)
+        except (ValueError, IndexError, RuntimeError, subprocess.TimeoutExpired):
+            continue
+
+
+def wifi_port(value):
+    if not re.fullmatch(r'[0-9]{4,5}',value) or not 1024 <= int(value) <= 65535 or int(value)==5555:
+        raise ValueError('Enter only the wireless debugging port, not the six-digit code.')
+    return str(int(value))
+
+
+def pair_wifi(c):
+    import getpass
+    if not sys.stdin.isatty():
+        raise RuntimeError('Run phonectl pair in a local terminal.')
+    def current():
+        run('tailscale','ping','--c','1','--until-direct=false','--timeout=3s',c['PHONE_IP'],ok=True)
+        return wifi_peer(c,json.loads(run('tailscale','status','--json')).get('Peer') or {})
+    host = current()
+    if not host or default_gateway():
+        raise RuntimeError('Join the same trusted Wi-Fi as the phone and connect Tailscale on both devices. For the Phone hotspot use authorized USB first.')
+    print('Phone ·',host,'\nOpen Developer options → Wireless debugging. Check that this IP matches.')
+    print('First note the port on the main screen. Then tap Pair device with pairing code.')
+    port = input('PAIRING port from the popup (Enter if already paired): ').strip()
+    if port:
+        port=wifi_port(port)
+        code=getpass.getpass('Six-digit pairing code (hidden): ').strip()
+        if not re.fullmatch(r'[0-9]{6}',code) or current()!=host:
+            raise ValueError('Check the pairing code and Wi-Fi connection.')
+        result=subprocess.run(['adb','pair',host+':'+port],input=code+'\n',text=True,capture_output=True,timeout=20)
+        del code
+        if result.returncode or 'successfully paired' not in (result.stdout+result.stderr).lower():
+            raise RuntimeError('Pairing failed. Open a fresh pairing popup and try again.')
+        print('Paired. Return to the main Wireless debugging screen.')
+    target=wifi_port(input('CONNECT port from IP address & port on the main screen: ').strip())
+    if port==target or current()!=host:
+        raise ValueError('Use the main screen port and keep both devices on the same Wi-Fi.')
+    endpoint=host+':'+target
+    run('adb','connect',endpoint,timeout=10,ok=True)
+    for _ in range(8):
+        ms=connect(endpoint)
+        if ms is not None:
+            profile=run('nmcli','-g','GENERAL.CON-UUID','dev','show','wlan0')
+            atomic(runtime()/'wifi.json',json.dumps(dict(host=host,port=target,profile=profile)))
+            print('Phone identity verified. Opening the mirror…')
+            os.execv(sys.executable,[sys.executable,str(Path(__file__).resolve()),'open','--json'])
+        for s in adb_devices():
+            if '._adb-tls-connect._tcp' in s and connect(s) is not None:
+                os.execv(sys.executable,[sys.executable,str(Path(__file__).resolve()),'open','--json'])
+        time.sleep(.5)
+    raise RuntimeError('No verified Phone connection. Check the connect port; if previously paired, try pairing again.')
+
+
+def setup_hotspot(c):
+    gw=default_gateway()
+    if not gw:
+        raise RuntimeError('Connect the laptop to your saved Phone hotspot first.')
+    endpoint=gw+':5555'
+    if connect(endpoint) is not None:
+        os.execv(sys.executable,[sys.executable,str(Path(__file__).resolve()),'open','--json'])
+    usb=next((s for s,path,_ in candidates(c) if path=='USB' and connect(s) is not None),None)
+    if not usb:
+        raise RuntimeError('Plug in the phone with USB debugging authorized, then retry.')
+    addrs=adb(usb,'shell','ip','-4','addr','show','wlan1')
+    if gw not in re.findall(r'inet ([0-9.]+)/',addrs) or default_gateway()!=gw:
+        raise RuntimeError('Gateway does not match the USB Phone hotspot.')
+    print('Use only with trusted hotspot clients. This enables legacy ADB on port 5555 until USB mode or reboot.')
+    if input('Enable for this session? [y/N] ').strip().lower()!='y':
+        raise RuntimeError('Cancelled.')
+    if default_gateway()!=gw or not is_our_phone(usb):
+        raise RuntimeError('Connection changed. Retry.')
+    adb(usb,'tcpip','5555')
+    print('Keep USB connected. Approve this laptop on the phone if prompted.')
+    time.sleep(3)
+    for attempt in range(25):
+        if default_gateway()!=gw:
+            break
+        if attempt in (0,4,10) and endpoint not in run('adb','devices'):
+            run('adb','connect',endpoint,timeout=6,ok=True)
+        if connect(endpoint) is not None:
+            print('Hotspot ADB verified. Unplug USB, then use Super+Alt+P.')
+            return dict(path='Hotspot',online=True)
+        time.sleep(1)
+    raise RuntimeError('Hotspot not verified. Keep USB connected and check Android authorization.')
+
+
+def remember_tls(serial):
+    # Learn only from a verified transport. Android rotates this port.
+    value = prop(serial, 'service.adb.tls.port')
+    if not value:
+        # Android 17 exposes the TLS listener in the ADB service dump. Filter
+        # on-device so no other service state leaves the phone.
+        row = adb(serial, 'shell', "dumpsys adb | grep -aE '^ +tls_port=-?[0-9]+$' || true")
+        value = row.partition('=')[2]
+    cache = runtime() / 'phone-tls.json'
+    try:
+        port = wifi_port(value)
+    except ValueError:
+        if value in ('0', '-1'):
+            cache.unlink(missing_ok=True)
+        return
+    if read(cache).get('port') != port:
+        atomic(cache, json.dumps({'port': port}))
+    # Pin the WLAN profile only if the verified Phone and the tagged peer agree.
+    try:
+        peers = json.loads(run('tailscale','status','--json',timeout=2)).get('Peer') or {}
+        host = wifi_peer(CFG, peers)
+        if not host:
+            return
+        profile = run('nmcli','-g','GENERAL.CON-UUID','dev','show','wlan0')
+        saved = dict(host=host, port=port, profile=profile)
+        file = runtime()/'wifi.json'
+        if profile and read(file) != saved and host in re.findall(r'inet ([0-9.]+)/',adb(serial,'shell','ip','-4','addr','show','wlan0')):
+            atomic(file,json.dumps(saved))
+    except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired):
+        return
+
+
+def candidates(c):
+    # ADB handles paired TLS mDNS discovery and changing ports itself.
+    rows = run('adb','devices','-l').splitlines()[1:]
+    authorized = {}
+    present = set()
+    for row in rows:
+        fields = row.split()
+        if len(fields)<2:
+            continue
+        s = fields[0]
+        if fields[1] != 'offline':
+            present.add(s)
+        if fields[1]=='device' and (not trusted_device() or ('device:' + trusted_device()) in fields):
+            authorized[s] = fields
+    for s in authorized:
+        if s.startswith('adb-') and '._adb-tls-connect._tcp' in s:
+            yield s,'Wi-Fi TLS',False
+    port = int(c['ADB_PORT'])
+    if not 1024 <= port <= 65535:
+        return
+    try:
+        peers = json.loads(run('tailscale','status','--json',timeout=2,ok=True) or '{}').get('Peer') or {}
+    except (OSError,ValueError,subprocess.TimeoutExpired):
+        peers = {}
+    phone_online = any(p.get('Online') and 'tag:phone' in (p.get('Tags') or []) and c['PHONE_IP'] in p['TailscaleIPs'] for p in peers.values())
+    saved=read(runtime()/'wifi.json')
+    if saved.get('host') and saved.get('profile'):
+        # CurAddr is the current Tailscale path, which can switch to WAN or
+        # relay while the verified phone remains on the same local Wi-Fi.
+        host = ip_address(saved['host'])
+        endpoint = str(host)+':'+wifi_port(saved['port'])
+        if host.version == 4 and host.is_private and not (host.is_loopback or host.is_link_local or host.is_unspecified) and (endpoint in authorized or phone_online):
+            route = json.loads(run('ip','-j','-4','route','get',str(host),ok=True) or '[]')
+            if (route and route[0].get('dev')=='wlan0' and 'gateway' not in route[0]
+                    and saved['profile']==run('nmcli','-g','GENERAL.CON-UUID','dev','show','wlan0',ok=True)):
+                yield endpoint,'Wi-Fi TLS',endpoint not in present
+    if phone_online:
+        if 'dev tailscale0 ' in run('ip','route','get',c['PHONE_IP'],ok=True)+' ':
+            learned = read(runtime()/'phone-tls.json').get('port')
+            if learned:
+                s = f"{c['PHONE_IP']}:{wifi_port(learned)}"
+                yield s,'Tailnet TLS',s not in present
+            s = f"{c['PHONE_IP']}:{port}"
+            if str(port) != learned:
+                yield s,'Tailnet',s not in present
+    for s, fields in authorized.items():
+        if any(x.startswith('usb:') for x in fields) and trusted_serial_hash() and hashlib.sha256(s.encode()).hexdigest()==trusted_serial_hash():
+            yield s,'USB',False
+    gw = default_gateway()
+    if gw and port == 5555:
+        s = f'{gw}:5555'
+        yield s,'Hotspot',s not in present
+
+
+def connect(serial):
+    """Try one authorized/identity-verified path. Returns latency ms or None."""
+    try:
+        row = next((r for r in run('adb','devices','-l').splitlines() if r.split()[:2]==[serial,'device']), '')
+        tid = re.search(r'\btransport_id:(\d+)',row)
+        if not tid:
+            return None
+        TRANSPORT[serial] = tid[1]
+        if adb(serial, "get-state", timeout=3) != "device":
+            return None
+        if not is_our_phone(serial):
+            return None
+        start = time.monotonic()
+        if adb(serial, "shell", "echo", "ready", timeout=3) != "ready":
+            return None
+        return round((time.monotonic() - start) * 1000)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        return None
+
+
+def discover(retry=False):
+    missing = []
+    for s, path, absent in candidates(CFG):
+        if absent and retry and path == 'Wi-Fi TLS':
+            # Restore the pinned local link before falling back to a charging cable.
+            try:
+                run('adb','connect',s,timeout=3,ok=True)
+            except subprocess.TimeoutExpired:
+                continue
+            absent = False
+        if absent:
+            if retry:
+                missing.append((s,path))
+            continue
+        ms = connect(s)
+        if ms is not None:
+            return s, ms, path
+    for s,path in missing:
+        if path=='Hotspot' and default_gateway()!=s.split(':')[0]:
+            continue
+        try:
+            run('adb','connect',s,timeout=4,ok=True)
+        except subprocess.TimeoutExpired:
+            continue
+        ms = connect(s)
+        if ms is not None:
+            return s, ms, path
+    return None, None, None
+
+
+def confirm(serial, cmd, params, nonce):
+    data = [serial, TRANSPORT[serial], cmd, *params]
+    if cmd in ("install", "push"):
+        with open(params[0], "rb") as f:
+            data.append(hashlib.sha256(f.read()).hexdigest())
+    digest = hashlib.sha256(json.dumps(data).encode()).hexdigest()
+    with (runtime() / "lock").open("a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        p = runtime() / "pending"
+        if nonce is None:
+            key = secrets.token_urlsafe(20)
+            atomic(p, json.dumps(dict(key=key, digest=digest, until=time.monotonic() + 45)))
+            return dict(confirm=key, expires=45, device=serial, operation=cmd,
+                        instruction="Repeat the identical command with --confirm TOKEN.")
+        rec = read(p)
+        if rec.get("digest") != digest or rec.get("until", 0) <= time.monotonic() \
+                or not secrets.compare_digest(rec["key"], nonce):
+            raise ValueError("Confirmation expired or does not match this device and action.")
+        p.unlink()
+
+
+def check_kvm():
+    if not Path("/dev/kvm").exists() or not os.access("/dev/kvm", os.R_OK | os.W_OK) \
+            or grp.getgrnam("kvm").gr_gid not in [*os.getgroups(), os.getgid()]:
+        raise RuntimeError("Enable virtualization and re-login with kvm membership. Check /dev/kvm.")
+
+
+def same_avd(serial, name):
+    try:
+        return adb(serial, "emu", "avd", "name").splitlines()[0] == name
+    except (RuntimeError, IndexError, subprocess.TimeoutExpired):
+        return False
+
+
+def boot(c, headless):
+    check_kvm()
+    name = c["AVD"]
+    if not re.fullmatch("[A-Za-z0-9_-]+", name):
+        raise ValueError("AVD name")
+    serial = "emulator-5580"
+    if name not in run("emulator", "-list-avds").splitlines():
+        raise RuntimeError("Run phone/create-avd.sh first.")
+    if serial not in run("adb", "devices", ok=True):
+        cmd = ["emulator", "-avd", name, "-port", "5580", "-accel", "on", "-gpu", "auto"]
+        if headless:
+            cmd += ["-no-window", "-no-audio"]
+        with (runtime() / "avd.log").open("w") as log:
+            proc = subprocess.Popen(cmd, stdout=log, stderr=log, start_new_session=True)
+        for _ in range(100):
+            if proc.poll() is not None:
+                raise RuntimeError("Emulator stopped. Inspect avd.log.")
+            if same_avd(serial, name):
+                break
+            time.sleep(2)
+    if not same_avd(serial, name):
+        raise RuntimeError("AVD serial conflict.")
+    for _ in range(100):
+        try:
+            if adb(serial, "shell", "getprop", "sys.boot_completed") == "1":
+                break
+        except RuntimeError:
+            pass
+        time.sleep(2)
+    else:
+        raise RuntimeError("Boot timed out.")
+    apk = next((p for p in [Path.home() / ".local/share/phonebridge/PhoneBridge.apk",
+                            ROOT / "android/app/build/outputs/apk/debug/app-debug.apk",
+                            ROOT / "android/PhoneBridge.apk"] if p.is_file()), None)
+    if not apk:
+        raise RuntimeError("Copy the APK to ~/.local/share/phonebridge/PhoneBridge.apk.")
+    if "Success" not in adb(serial, "install", "-r", str(apk), timeout=150):
+        raise RuntimeError("Check the existing app signature.")
+    return serial
+
+
+def metrics(serial, ms, path=None):
+    virtual = bool(serial) and serial.startswith("emulator-")
+    data = dict(device=serial, mode="VIRTUAL" if virtual else "REAL",
+                path=path or "none",
+                latency_ms=ms, online=ms is not None)
+    if ms is not None:
+        battery = adb(serial, "shell", "dumpsys", "battery")
+        level = re.search("level: (\\d+)", battery)
+        temperature = re.search(r'^\s*temperature: (-?\d+)', battery, re.M)
+        data.update(battery=int(level[1]) if level else None,
+                    battery_c=int(temperature[1])/10 if temperature else None,
+                    plugged=bool(re.search(r'powered: true', battery)),
+                    charging=bool(re.search(r'^\s*status: 2\s*$', battery, re.M)))
+        try:
+            signal = re.search(r"(?:RSSI: |rssi=)(-?\d+)",
+                               adb(serial, "shell", "cmd", "wifi", "status"))
+            data["signal_dbm"] = int(signal[1]) if signal else None
+        except RuntimeError:
+            data["signal_dbm"] = None
+        fmt = lambda k: str(data[k]) if data.get(k) is not None else "?"
+        if data["online"]:
+            data["text"] = (f"{data['mode']} · {data['path']} {fmt('latency_ms')} ms · "
+                            f"{fmt('battery')}% " + ("⚡ charging" if data.get("charging") else "battery")
+                            + f" · {fmt('signal_dbm')} dBm")
+    else:
+        data["text"] = "Phone · retry"
+    return data
+
+
+def reconnect(watch):
+    path = runtime() / "retry"
+    delay = 2
+    while True:
+        try:
+            serial, ms, pth = discover(retry=True)
+            if ms is not None:
+                remember_tls(serial)
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            if not watch:
+                raise
+            # A transient link failure must not terminate the shared ADB server.
+            ms = None
+        if ms is not None:
+            path.unlink(missing_ok=True)
+            if not watch:
+                return metrics(serial, ms, pth)
+            delay = 2
+            time.sleep(8)
+        else:
+            # virtual fallback only when watching ends? keep real-only here.
+            atomic(path, json.dumps({"next": time.time() + delay}))
+            if not watch:
+                raise RuntimeError("Phone unavailable on USB/Tailnet/Hotspot/Wi-Fi. "
+                                   "Check authorization and cable/hotspot state.")
+            print(json.dumps({"state": "reconnecting", "seconds": delay}), flush=True)
+            time.sleep(delay)
+            delay = min(delay * 2, 30)
+
+
+def window(virtual):
+    prefix = 'PhoneBridge · ' + ('VIRTUAL' if virtual else 'REAL')
+    return next((w for w in json.loads(run('hyprctl','-j','clients'))
+                 if w.get('class') == 'scrcpy' and w['title'].startswith(prefix)),None)
+
+
+def focus(w):
+    if not re.fullmatch('0x[0-9a-fA-F]+', w['address']):
+        return False
+    selector = '"pid:' + str(int(w['pid'])) + '"'
+    if w['workspace']['name']!='special:phone':
+        run('hyprctl','dispatch','hl.dsp.window.move({window='+selector+',workspace="special:phone"})')
+    if not any(
+            m['specialWorkspace']['name']=='special:phone' for m in json.loads(run('hyprctl','-j','monitors'))):
+        run('hyprctl','dispatch','hl.dsp.workspace.toggle_special("phone")')
+    run('hyprctl','dispatch','hl.dsp.focus({window='+selector+'})')
+    return json.loads(run('hyprctl','-j','activewindow')).get('address')==w['address']
+
+
+def restore_profiles():
+    # An existing, verified ADB transport is required. Never initiate a connection.
+    with (runtime()/'profiles.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        serial, ms, path = discover()
+        if ms is None:
+            return dict(online=False)
+        started = []
+        for name in ('pixel-power', 'pixel-volwake'):
+            dest = '/data/local/tmp/' + name + '.sh'
+            check = "pgrep -f '^sh /data/local/tmp/" + name + "[.]sh$' || true"
+            if adb(serial, 'shell', check):
+                continue
+            if name == 'pixel-volwake' and '"gpio_keys"' not in adb(serial, 'shell', 'getevent -pl /dev/input/event0'):
+                raise RuntimeError('Phone key mapping changed; check the volume button device.')
+            source = Path.home()/'.config/phonebridge'/(name+'.sh')
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            adb(serial, 'push', str(source), dest)
+            adb(serial, 'shell', 'chmod', '600', dest)
+            if adb(serial,'shell','sha256sum',dest).split()[0] != digest:
+                raise RuntimeError('Unexpected profile script checksum.')
+            adb(serial, 'shell', '-T', 'nohup setsid sh '+dest+' </dev/null >/dev/null 2>&1 &')
+            time.sleep(1)
+            if not adb(serial, 'shell', check):
+                raise RuntimeError('Failed to start '+name)
+            started.append(name)
+        return dict(online=True, path=path, started=started)
+
+
+def main(args, c):
+    global CFG
+    CFG = c
+    cmd = args.command
+    if cmd == 'profiles':
+        if args.params or args.virtual:
+            raise ValueError('Use phonectl profiles on the real Phone only.')
+        return restore_profiles()
+    if cmd=='hotspot':
+        if args.params or args.virtual or args.json or not sys.stdin.isatty():
+            raise ValueError('Run phonectl hotspot in a local terminal.')
+        return setup_hotspot(c)
+    if cmd=='pair':
+        if args.params or args.virtual or args.json:
+            raise ValueError('Run phonectl pair without arguments.')
+        return pair_wifi(c)
+    if cmd in ('open','mirror') and not args.headless:
+        lock = (runtime()/'mirror.lock').open('a')
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        w = window(args.virtual)
+        if w:
+            return dict(pid=w['pid'],focused=focus(w),title=w['title'])
+    if cmd == "doctor":
+        serial, ms, pth = discover()
+        return dict(tools={x: shutil.which(x) for x in ["adb", "scrcpy", "emulator", "avdmanager", "tailscale"]},
+                    kvm=os.access("/dev/kvm", os.R_OK | os.W_OK),
+                    discovered=serial, path=pth, latency_ms=ms,
+                    gateway=default_gateway(),
+                    all_authorized=adb_devices())
+    if cmd == "reconnect":
+        return reconnect(args.watch)
+    if cmd == "virtual" or (cmd == "open" and args.virtual):
+        serial = boot(c, args.headless)
+        if args.headless or cmd == "virtual":
+            return metrics(serial, connect(serial), "KVM")
+    if args.virtual:
+        serial, ms, pth = "emulator-5580", connect("emulator-5580"), "KVM"
+    else:
+        serial, ms, pth = discover(retry=cmd in ('open','mirror'))
+    if cmd == "status":
+        data = metrics(serial, ms, pth)
+        data["retry_s"] = max(0, int(read(runtime() / "retry").get("next", 0) - time.time()))
+        return data
+    if ms is None:
+        raise RuntimeError("Selected device offline. No operation sent.")
+    if serial.startswith("emulator-") and not same_avd(serial, c["AVD"]):
+        raise RuntimeError("Wrong AVD.")
+    p = args.params
+    if len(p) != {"type": 1, "key": 1, "shot": 1, "record": 1, "install": 1,
+                  "push": 2, "pull": 2}.get(cmd, 0):
+        raise ValueError("Check command arguments in PHONE_CONSOLE.md.")
+    if cmd in MUTATE:
+        prompt = confirm(serial, cmd, p, args.confirm)
+        if prompt:
+            return prompt
+    if cmd in ("open", "mirror", "record"):
+        title = ("PhoneBridge · " + ("VIRTUAL · KVM" if serial.startswith("emulator-")
+                 else f"REAL · {pth}") + f" · {ms} ms")
+        opts = ["scrcpy", "--serial", serial, "--window-title", title]
+        if not args.virtual:
+            opts.append('--max-fps=60')
+            if pth in ('Wi-Fi TLS','Tailnet TLS','Tailnet','Hotspot'):
+                opts.extend(['--max-size=1600', '--video-bit-rate=5M'])
+        if cmd == "record":
+            if Path(p[0]).exists():
+                raise ValueError("Choose a new recording file.")
+            opts += ["--no-playback", "--no-control", "--record", str(Path(p[0]).absolute())]
+        else:
+            if not args.virtual:
+                # Preserve physical keyboard modifiers (e.g. Shift+Enter) in Android apps.
+                opts.extend(['--keyboard=uhid','--hwdec=disabled','--video-codec=h264'])
+            unit = 'phonebridge-mirror-' + ('virtual' if args.virtual else 'phone') + '.service'
+            run('systemd-run','--user','--collect','--quiet','--unit='+unit,
+                '--property=Restart=no','--property=UMask=0077',
+                '--property=StandardOutput=null','--property=StandardError=null',
+                '/usr/bin/python3','-I',str(Path.home()/'.config/phonebridge/rotate-mirror.py'),TRANSPORT[serial],*opts[1:])
+            # Allow extra time for the scrcpy server upload over a weak Wi-Fi link.
+            for _ in range(60 if pth in ('USB', 'KVM') else 160):
+                if run('systemctl','--user','is-active',unit,ok=True) not in ('active','activating'):
+                    raise RuntimeError('scrcpy failed to start')
+                w = window(args.virtual)
+                if w:
+                    return dict(pid=w['pid'],focused=focus(w),title=w['title'])
+                time.sleep(.15)
+            run('systemctl','--user','stop',unit,ok=True)
+            raise RuntimeError('No mirror window appeared')
+        if args.json:
+            return dict(pid=subprocess.Popen(opts, stdout=subprocess.DEVNULL,
+                                             stderr=subprocess.DEVNULL,
+                                             start_new_session=True).pid,
+                        title=title, device=serial, path=pth)
+        subprocess.run(opts, check=True)
+    elif cmd == "shot":
+        b = subprocess.check_output(["adb", "-t", TRANSPORT[serial], "exec-out", "screencap", "-p"], timeout=20)
+        if not b.startswith(b"\x89PNG"):
+            raise RuntimeError("Invalid screenshot.")
+        with open(p[0], "xb") as f:
+            f.write(b)
+    elif cmd == "shell":
+        if args.json:
+            raise ValueError("Use an interactive terminal.")
+        subprocess.run(["adb", "-t", TRANSPORT[serial], "shell"], check=True)
+    elif cmd == "install":
+        if "Success" not in adb(serial, "install", "-r", str(Path(p[0]).resolve()), timeout=180):
+            raise RuntimeError("APK installation failed.")
+    elif cmd in ("pull", "push"):
+        local, remote = p if cmd == "push" else p[::-1]
+        if not remote.startswith("/sdcard/") or ".." in remote.split("/"):
+            raise ValueError("Use a path under /sdcard/.")
+        if cmd == "pull" and Path(local).exists():
+            raise ValueError("Choose a new local file.")
+        adb(serial, cmd, *p, timeout=300)
+    elif cmd == "type":
+        if not re.fullmatch("[a-zA-Z0-9 ._@-]{1,300}", p[0]):
+            raise ValueError("Use scrcpy paste for other characters.")
+        adb(serial, "shell", "input", "text", p[0].replace(" ", "%s"))
+    elif cmd == "key":
+        if not re.fullmatch("KEYCODE_[A-Z0-9_]+|[0-9]{1,3}", p[0]):
+            raise ValueError("Use KEYCODE_HOME or a numeric code.")
+        adb(serial, "shell", "input", "keyevent", p[0])
+    return dict(device=serial, path=pth, completed=cmd)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=COMMANDS)
+    parser.add_argument("params", nargs="*")
+    parser.add_argument("--confirm")
+    for x in ("watch", "headless", "virtual", "json"):
+        parser.add_argument("--" + x, action="store_true")
+    args = parser.parse_intermixed_args()
+    try:
+        value = main(args, config())
+        print(json.dumps(value) if args.json else "\n".join(f"{k}  {v}" for k, v in value.items()))
+    except Exception as e:
+        msg = str(e) if isinstance(e, (RuntimeError, ValueError, FileNotFoundError)) \
+            else "Check ADB, device access and arguments."
+        print(json.dumps({"error": msg}) if args.json else msg, file=sys.stderr)
+        sys.exit(1)

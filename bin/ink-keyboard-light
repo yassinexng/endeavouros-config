@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Toggle the first writable keyboard-backlight LED, if the hardware exposes one.
+set -u
+root=${INK_KBD_LED_ROOT:-}
+if [ -z "$root" ]; then
+    root=$(find /sys/class/leds -maxdepth 2 -name brightness -path '*kbd_backlight*' -printf '%h\n' 2>/dev/null | head -n 1)
+fi
+[ -n "$root" ] || exit 0
+max=$(cat "$root/max_brightness" 2>/dev/null || echo 0)
+cur=$(cat "$root/brightness" 2>/dev/null || echo 0)
+case "$max" in ''|*[!0-9]*) exit 0 ;; esac
+[ "$max" -gt 0 ] || exit 0
+if [ "$cur" = "0" ]; then target=$max; else target=0; fi
+if [ -w "$root/brightness" ]; then
+    printf '%s' "$target" > "$root/brightness"
+else
+    pkexec sh -c "printf '%s' '$target' > '$root/brightness'"
+fi

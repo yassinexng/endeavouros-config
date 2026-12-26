@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+state="${XDG_STATE_HOME:-$HOME/.local/state}/ink/power-profile"
+mkdir -p "$(dirname "$state")"
+action="${1:-restore}"
+case "$action" in
+  set)
+    next="${2:-balanced}"
+    powerprofilesctl set "$next"
+    printf '%s\n' "$next" > "$state"
+    ;;
+  toggle)
+    cur=$(powerprofilesctl get 2>/dev/null || echo balanced)
+    if [[ "$cur" == "balanced" ]]; then next="performance"; else next="balanced"; fi
+    powerprofilesctl set "$next"
+    printf '%s\n' "$next" > "$state"
+    ;;
+  save)
+    powerprofilesctl get > "$state" 2>/dev/null || printf 'balanced\n' > "$state"
+    ;;
+  restore|*)
+    saved=$(cat "$state" 2>/dev/null || true)
+    [[ -n "$saved" ]] || saved="balanced"
+    powerprofilesctl set "$saved"
+    ;;
+esac

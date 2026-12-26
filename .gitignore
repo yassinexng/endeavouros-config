@@ -1,0 +1,23 @@
+# Temporary and backup files
+*.bak*
+*~
+*.swp
+*.log
+*.tmp
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local system caches
+.cache/
+.DS_Store
+
+# User backup folders
+BACKUP/
+
+# Runtime / editor backup artefacts (never part of the setup)
+*.before-*
+*.orig
+config/quickshell/ii/scripts/cava/ink_output.txt
+config/hud/grub/*.bak*

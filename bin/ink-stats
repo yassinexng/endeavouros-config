@@ -1,0 +1,135 @@
+#!/usr/bin/python3 -I
+"""One low-rate sampler. Emit data only; never expose process arguments."""
+import ctypes as C
+import json
+import os
+from pathlib import Path
+import platform
+import signal
+import sys
+import time
+import psutil
+
+PROTECTED = {'systemd','quickshell','quickshell.bin','Hyprland','hyprland','dbus-broker',
+             'dbus-daemon','pipewire','pipewire-pulse','wireplumber','Xwayland','hyprlock',
+             'ink-stats','syncthing','sshd','login','polkitd','kwalletd6','gnome-keyring-d'}
+
+
+def allowed(proc):
+    return (proc.pid > 1 and proc.pid != os.getpid() and proc.uids().real == os.getuid()
+            and proc.name() not in PROTECTED and proc.name()[:15] not in PROTECTED)
+
+
+def terminate(pid, born):
+    # Hold a pidfd so a process which exits while the user confirms cannot be replaced.
+    fd = os.pidfd_open(pid)
+    try:
+        proc = psutil.Process(pid)
+        if not allowed(proc) or proc.create_time() != born:
+            raise PermissionError('Selection expired or protected')
+        signal.pidfd_send_signal(fd, signal.SIGTERM)
+    finally:
+        os.close(fd)
+
+
+class Util(C.Structure):
+    _fields_ = [('gpu',C.c_uint), ('memory',C.c_uint)]
+
+
+class Sample(C.Structure):
+    _fields_ = [('pid',C.c_uint), ('stamp',C.c_ulonglong), ('sm',C.c_uint),
+                ('memory',C.c_uint), ('encoder',C.c_uint), ('decoder',C.c_uint)]
+
+
+class Nvidia:
+    def __init__(self):
+        self.lib = None
+        self.stamp = 0
+        self.card = C.c_void_p()
+        self.power = next((p.parent/'power/runtime_status' for p in Path('/sys/bus/pci/devices').glob('*/vendor')
+                           if p.read_text().strip() == '0x10de' and (p.parent/'class').read_text().startswith('0x03')),None)
+
+    def sample(self):
+        try:
+            self.sleeping = False
+            if self.power and self.power.read_text().strip() == 'suspended':
+                self.sleeping = True
+                return None, {}
+            if self.lib is None:
+                lib = C.CDLL('libnvidia-ml.so.1')
+                if lib.nvmlInit_v2() or lib.nvmlDeviceGetHandleByIndex_v2(0,C.byref(self.card)):
+                    return None, {}
+                self.lib = lib
+            u = Util()
+            load = None if self.lib.nvmlDeviceGetUtilizationRates(self.card,C.byref(u)) else u.gpu
+            by_pid = {}
+            if hasattr(self.lib,'nvmlDeviceGetProcessUtilization'):
+                samples = (Sample*512)()
+                count = C.c_uint(len(samples))
+                rc = self.lib.nvmlDeviceGetProcessUtilization(self.card,samples,C.byref(count),C.c_ulonglong(self.stamp))
+                if rc == 0:
+                    for s in samples[:count.value]:
+                        self.stamp=max(self.stamp,s.stamp)
+                        if s.sm<=100: by_pid[s.pid]=s.sm
+            return load, by_pid
+        except (AttributeError, OSError):
+            return None, {}
+
+
+def network():
+    # Physical interfaces only, avoiding double-counting VPN and container traffic.
+    links = [v for k,v in psutil.net_io_counters(pernic=True).items() if k.startswith(('wl','en','eth','usb','bnep','ww'))]
+    return sum(v.bytes_recv for v in links), sum(v.bytes_sent for v in links)
+
+
+def stream():
+    gpu=Nvidia()
+    previous=network()
+    last=time.monotonic()
+    psutil.cpu_percent()
+    for p in psutil.process_iter():
+        try: p.cpu_percent()
+        except psutil.Error: pass
+    time.sleep(.35)
+    while True:
+        now=time.monotonic()
+        traffic=network()
+        rates=[max(0,round((a-b)/(now-last))) for a,b in zip(traffic,previous)]
+        previous,last=traffic,now
+        load, usage=gpu.sample()
+        rows=[]
+        for p in psutil.process_iter():
+            try:
+                with p.oneshot():
+                    if p.pid==os.getpid(): continue
+                    mem=p.memory_info().rss
+                    if mem==0: continue
+                    rows.append((p.cpu_percent(),mem,p))
+            except (psutil.Error,OSError): pass
+        rows.sort(key=lambda x:(-x[0],-x[1],x[2].pid))
+        top=[]
+        for cpu,mem,p in rows:
+            try:
+                with p.oneshot():
+                    top.append(dict(pid=p.pid,name=p.name(),born=p.create_time(),cpu=cpu,
+                                    mem=round(mem/1048576),gpu=usage.get(p.pid),allowed=allowed(p)))
+            except (psutil.Error,OSError):
+                continue
+            if len(top)==7: break
+        temps=psutil.sensors_temperatures().get('coretemp',[])
+        payload=dict(cpu=round(psutil.cpu_percent()),ram=round(psutil.virtual_memory().percent),
+                     temp=round(max(t.current for t in temps)) if temps else None,gpu=load,
+                     free=round(psutil.disk_usage('/').free/1073741824,1),rx=rates[0],tx=rates[1],
+                     kernel=platform.release(),sleeping=gpu.sleeping,rows=top)
+        print(json.dumps(payload),flush=True)
+        if '--once' in sys.argv: return
+        time.sleep(3)
+
+
+if __name__=='__main__':
+    if len(sys.argv)==4 and sys.argv[1]=='--end':
+        try: terminate(int(sys.argv[2]),float(sys.argv[3]))
+        except (OSError,ValueError,psutil.Error): sys.exit(1)
+    else:
+        try: stream()
+        except BrokenPipeError: pass

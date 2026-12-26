@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode="${1:-region}"
+tmp=$(mktemp /tmp/screenshot-XXXXXX.png)
+trap 'rm -f "$tmp"' EXIT
+
+# Capture instant frozen screen before any popup or grab can dismiss
+grim "$tmp"
+
+copy_file() {
+    wl-copy -t image/png < "$tmp"
+}
+
+case "$mode" in
+    full)
+        copy_file
+        ;;
+    window)
+        geom=$(hyprctl activewindow -j 2>/dev/null | jq -r 'if .at and .size then "\(.size[0])x\(.size[1])+\(.at[0])+\(.at[1])" else empty end')
+        if [[ -n "$geom" ]]; then
+            magick "$tmp" -crop "$geom" +repage png:- | wl-copy -t image/png
+        else
+            copy_file
+        fi
+        ;;
+    region|*)
+        sel=$(slurp 2>/dev/null || true)
+        if [[ -n "$sel" ]]; then
+            geom=$(printf '%s\n' "$sel" | awk '{split($1,a,","); split($2,b,"x"); print b[1]"x"b[2]"+"a[1]"+"a[2]}')
+            magick "$tmp" -crop "$geom" +repage png:- | wl-copy -t image/png
+        fi
+        ;;
+esac

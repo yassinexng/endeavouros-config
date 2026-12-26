@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s nullglob
+current=$(jq -r '.background.wallpaperPath' "$HOME/.config/illogical-impulse/config.json")
+walls=("$HOME"/Pictures/Ink/*.jpg)
+((${#walls[@]})) || exit 1
+next=0
+for i in "${!walls[@]}"; do
+    if [[ ${walls[i]} == "$current" ]]; then
+        next=$(( (i + 1) % ${#walls[@]} ))
+        break
+    fi
+done
+exec "$HOME/.local/bin/qs" -c ii ipc call wallpapers apply "${walls[next]}"

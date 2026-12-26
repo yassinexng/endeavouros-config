@@ -1,0 +1,15 @@
+[Unit]
+Description=Stage Spicetify CLI and Adblockify updates for next launch
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/spicetify-update-adblockify
+PrivateTmp=true
+TimeoutStartSec=180
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Timer for Auto-updating Spicetify Adblockify Extension
+
+[Timer]
+OnBootSec=1min
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

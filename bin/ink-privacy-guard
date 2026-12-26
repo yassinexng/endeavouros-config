@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Privacy guard: flag personal identifiers in this repo before they spread.
+
+Generic pattern classes (IPs, mails, tokens, home paths) live here; your
+actual identifiers belong in ~/.config/ink/privacy-denylist.txt (one per
+line, generated locally, never committed). Findings print file:line and
+rule only — matched values are never echoed.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DENYLIST = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')) / 'ink/privacy-denylist.txt'
+STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'ink/privacy-guard.state'
+LOG = STATE.with_name('privacy-guard.log')
+SKIP_EXT = {'.jpg', '.jpeg', '.png', '.webp', '.ttf', '.woff', '.woff2', '.svg', '.mp3', '.mp4', '.pdf', '.ico'}
+
+PATTERNS = [
+    ('email', re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')),
+    ('private-ip', re.compile(r'\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}(?:\.\d{1,3})?\b')),
+    ('mac', re.compile(r'\b(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b')),
+    ('home-path', re.compile(r'/home/(?!__HOME__|your-username|<user>)[a-z][\w.-]*')),
+    ('token', re.compile(r'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\S+|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY')),
+    ('sha256', re.compile(r'\b[0-9a-f]{64}\b')),
+    # Public documentation links include asset IDs, not device identifiers.
+    ('uuid', re.compile(r'(?<!https://github\.com/user-attachments/assets/)'
+                        r'(?<!https://m3\.material\.io/styles/shape/overview-principles#)'
+                        r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', re.I)),
+]
+
+
+def denylist():
+    try:
+        words = [ln.strip() for ln in DENYLIST.read_text().splitlines() if ln.strip() and not ln.startswith('#')]
+    except FileNotFoundError:
+        return []
+    return [('denylist', re.compile(r'(?<!\w)' + re.escape(w) + r'(?!\w)')) for w in words]
+
+
+def scan_lines(lines, source, rules, base=1):
+    hits = []
+    for offset, line in enumerate(lines):
+        for name, pattern in rules:
+            if pattern.search(line):
+                hits.append(f'{source}:{base + offset} {name}')
+    return hits
+
+
+def scan_tree(rules):
+    out = subprocess.check_output(['git', 'ls-files', '-coz', '--exclude-standard'],
+                                  cwd=ROOT, text=True).split('\0')
+    hits = []
+    for name in out:
+        path = ROOT / name
+        if name == 'bin/ink-privacy-guard':  # its own regex literals match themselves
+            continue
+        if path.is_symlink() or not path.is_file() or path.suffix.lower() in SKIP_EXT or path.stat().st_size > 2_000_000:
+            continue
+        try:
+            lines = path.read_text().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        hits += scan_lines(lines, name, rules)
+    identities = subprocess.check_output(['git', 'log', '-1', '--format=%ae%n%ce'], cwd=ROOT, text=True)
+    for role, email in zip(('author', 'committer'), identities.splitlines()):
+        if not email.endswith('@users.noreply.github.com'):
+            hits.append(f'HEAD {role}-email')
+    return hits
+
+
+def scan_staged(rules):
+    diff = subprocess.check_output(['git', 'diff', '--cached', '--no-ext-diff', '--no-color', '-U0'],
+                                   cwd=ROOT, text=True)
+    hits, tracked, lineno = [], None, 0
+    for line in diff.splitlines():
+        if line.startswith('+++ b/'):
+            tracked = line[6:]
+        elif line.startswith('@@'):
+            m = re.search(r'\+(\d+)', line)
+            lineno = int(m.group(1)) if m else 0
+        elif tracked == 'bin/ink-privacy-guard' and line.startswith('+'):
+            lineno += 1
+        elif tracked and line.startswith('+') and not line.startswith('+++'):
+            for name, pattern in rules:
+                if pattern.search(line[1:]):
+                    hits.append(f'{tracked}:{lineno} {name} (staged)')
+            lineno += 1
+        elif tracked and not line.startswith('-'):
+            lineno += 1
+    return hits
+
+
+def report(hits):
+    for hit in hits:
+        print(hit)
+    return 1 if hits else 0
+
+
+def watch(interval):
+    seen = set()
+    try:
+        seen = set(json.loads(STATE.read_text()))
+    except (OSError, ValueError):
+        pass
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    while True:
+        rules = PATTERNS + denylist()
+        hits = scan_tree(rules) + scan_staged(rules)
+        fresh = [h for h in hits if h not in seen]
+        if fresh:
+            LOG.parent.mkdir(parents=True, exist_ok=True)
+            with LOG.open('a') as log:
+                log.write(time.strftime('%F %T ') + '; '.join(fresh) + '\n')
+            subprocess.run(['notify-send', '-a', 'Ink Privacy Guard', '-u', 'critical',
+                            'Possible personal data in repo', fresh[0] + (f' (+{len(fresh) - 1} more)' if len(fresh) > 1 else '')],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            seen.update(fresh)
+            STATE.write_text(json.dumps(sorted(seen)))
+        time.sleep(interval)
+
+
+if __name__ == '__main__':
+    mode = sys.argv[1] if len(sys.argv) > 1 else '--tree'
+    rules = PATTERNS + denylist()
+    try:
+        if mode == '--staged':
+            raise SystemExit(report(scan_staged(rules)))
+        elif mode == '--watch':
+            watch(int(sys.argv[2]) if len(sys.argv) > 2 else 60)
+        else:
+            raise SystemExit(report(scan_tree(rules)))
+    except KeyboardInterrupt:
+        pass

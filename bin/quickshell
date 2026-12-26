@@ -1,0 +1,44 @@
+#!/bin/sh
+# Quickshell launcher: points QML at the user-local build and waits for the Wayland socket.
+export QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml:${QML_IMPORT_PATH:-}"
+export QML2_IMPORT_PATH="$HOME/.local/lib/qt6/qml:${QML2_IMPORT_PATH:-}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+# Wait for the compositor's Wayland socket. This prevents the boot-time QPA
+# crash if the unit is ever started before Hyprland has created its socket.
+if [ -z "${WAYLAND_DISPLAY:-}" ] || [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
+    WAYLAND_DISPLAY=
+    n=0
+    while [ "$n" -lt 150 ]; do
+        for s in "$XDG_RUNTIME_DIR"/wayland-[0-9]*; do
+            [ -S "$s" ] || continue
+            WAYLAND_DISPLAY=${s##*/}
+            break
+        done
+        [ -n "$WAYLAND_DISPLAY" ] && break
+        n=$((n + 1))
+        sleep 0.2
+    done
+    if [ -z "$WAYLAND_DISPLAY" ]; then
+        echo "quickshell: no Wayland socket found in $XDG_RUNTIME_DIR after 30s" >&2
+        exit 1
+    fi
+    export WAYLAND_DISPLAY
+fi
+
+if [ -x "$HOME/.local/bin/quickshell.bin" ]; then
+    exec "$HOME/.local/bin/quickshell.bin" "$@"
+elif command -v quickshell.bin >/dev/null 2>&1; then
+    exec quickshell.bin "$@"
+elif [ -x "/usr/bin/quickshell" ]; then
+    exec /usr/bin/quickshell "$@"
+elif [ -x "/usr/local/bin/quickshell" ]; then
+    exec /usr/local/bin/quickshell "$@"
+elif [ -x /usr/bin/qs ]; then
+    exec /usr/bin/qs "$@"
+elif [ -x /usr/local/bin/qs ]; then
+    exec /usr/local/bin/qs "$@"
+else
+    echo "quickshell.bin not found" >&2
+    exit 127
+fi

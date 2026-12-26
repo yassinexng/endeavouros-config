@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+. /etc/homenet/guard.conf 2>/dev/null
+out=()
+if ping -c1 -W1 "$DESKTOP_IP" >/dev/null 2>&1; then out+=("desktop: reachable"); else out+=("desktop: not reachable (off, asleep, or you're away)"); fi
+out+=("share: $(findmnt -rn -t cifs ${INK_SHARE_DIR:-$HOME/Shared/desktop} >/dev/null 2>&1 && echo mounted || echo 'ready, mounts when opened')")
+out+=("syncthing: $(systemctl --user is-active syncthing.service 2>/dev/null)")
+if [ -n "${VPN_CHECK:-}" ]; then
+  n=${VPN_CHECK#*:}; nmcli -t -f NAME connection show --active 2>/dev/null | grep -qx "$n" && out+=("vpn $n: connected") || out+=("vpn $n: NOT connected")
+fi
+out+=("alerts so far: $(wc -l < /var/lib/homenet/alerts.log 2>/dev/null)")
+out+=("malware defs: $(compgen -G '/var/lib/clamav/*.c[lv]d' >/dev/null && echo ready || echo 'still downloading')")
+out+=("last log: $(tail -n 1 "$LOGFILE" 2>/dev/null | cut -c1-110)")
+if [ "${1:-}" = "--notify" ]; then
+  body=$(printf '%s\n' "${out[@]}")
+  timeout 2 noctalia msg notification-show "HomeNet status" "$body" >/dev/null 2>&1 || timeout 2 notify-send -a HomeNet "HomeNet status" "$body"
+else
+  printf '%s\n' "${out[@]}"
+fi

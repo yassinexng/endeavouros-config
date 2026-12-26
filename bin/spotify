@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Smart launcher and workspace switcher for Spotify on Hyprland
+
+CLEAN_ARGS=()
+for arg in "$@"; do
+    case "$arg" in
+        %[uUfF]|"") ;;
+        *) CLEAN_ARGS+=("$arg") ;;
+    esac
+done
+
+# Focus existing Spotify window if one is open
+SPOTIFY_WIN=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select((.class // "" | ascii_downcase) == "spotify" or (.initialClass // "" | ascii_downcase) == "spotify") | "\(.workspace.id) \(.address)"' 2>/dev/null | head -n 1)
+
+if [ -n "$SPOTIFY_WIN" ] && [ ${#CLEAN_ARGS[@]} -eq 0 ]; then
+    read -r WS ADDR <<< "$SPOTIFY_WIN"
+    if [ -n "$WS" ] && [ "$WS" != "null" ]; then
+        hyprctl dispatch "hl.dsp.focus({ workspace = $WS })" >/dev/null 2>&1
+        hyprctl dispatch "hl.dsp.focus({ window = \"address:$ADDR\" })" >/dev/null 2>&1
+        exit 0
+    fi
+fi
+
+# Launch Spotify in background without blocking parent launcher
+if [[ ${SPOTIFY_LOW_RESOURCE:-1} == 1 ]]; then
+    CLEAN_ARGS=(--disable-smooth-scrolling --force-prefers-reduced-motion
+        --enable-low-end-device-mode --js-flags=--optimize-for-size "${CLEAN_ARGS[@]}")
+    FLATPAK_ENV=(--env=MALLOC_ARENA_MAX=2)
+else
+    FLATPAK_ENV=()
+fi
+if command -v flatpak >/dev/null 2>&1 && flatpak info com.spotify.Client >/dev/null 2>&1; then
+    if ! "$HOME/.local/bin/spicetify-update-adblockify" --launch; then
+        notify-send 'Spicetify' 'Could not deploy update. Check ~/.local/state/spice-maint/launch.log.'
+    fi
+    flatpak run "${FLATPAK_ENV[@]}" --command=sh com.spotify.Client -c 'exec /app/extra/bin/spotify "$@"' -- "${CLEAN_ARGS[@]}" >/dev/null 2>&1 &
+    disown
+elif [ -x /usr/bin/spotify ]; then
+    /usr/bin/spotify "${CLEAN_ARGS[@]}" >/dev/null 2>&1 &
+    disown
+elif [ -x /opt/spotify/spotify ]; then
+    /opt/spotify/spotify "${CLEAN_ARGS[@]}" >/dev/null 2>&1 &
+    disown
+else
+    echo "Spotify not found" >&2
+    exit 127
+fi
+exit 0

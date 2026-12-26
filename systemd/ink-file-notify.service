@@ -1,0 +1,11 @@
+[Unit]
+Description=Notify on new files added under ~/Downloads and ~/Documents
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/bin/ink-file-notify.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# vmon-off: Tears down headless monitor in Hyprland, terminates wayvnc and tunnel,
+# stops watchdog, cleans credentials, and logs coordination status.
+set -u
+
+PAIRING_DIR="${INK_PAIRING_DIR:-$HOME/.local/state/vmon/pairing}"
+
+# 1. Stop watchdog timer
+systemctl --user stop vmon-watchdog.timer 2>/dev/null || true
+
+# 2. Terminate wayvnc and SSH tunnel locally
+pkill -x wayvnc.bin 2>/dev/null || true
+pkill -x wayvnc 2>/dev/null || true
+pkill -f "ssh.*-R.*5900.*desktop" 2>/dev/null || true
+
+# 3. Clean up all headless monitors safely in Hyprland
+for out in $(hyprctl monitors 2>/dev/null | grep -o 'HEADLESS-[0-9]\+' || true); do
+    hyprctl output remove "$out" 2>/dev/null || true
+done
+
+# 4. Terminate viewer on desktop if running (3s timeout)
+timeout 3 ssh -o ConnectTimeout=3 -o BatchMode=yes desktop '
+    systemctl --user stop vmon-session 2>/dev/null || true
+    systemctl --user reset-failed vmon-session 2>/dev/null || true
+    pkill -f vmon-view 2>/dev/null || true
+    pkill -f vncviewer 2>/dev/null || true
+' >/dev/null 2>&1 || true
+
+# 5. Remove credentials from pairing folder
+if timeout 3 test -d "$PAIRING_DIR" 2>/dev/null; then
+    rm -f "$PAIRING_DIR/vmon.pass" "$PAIRING_DIR/vmon.info"
+    printf '[%s UTC] Virtual monitor session deactivated by laptop.\n' "$(date -u '+%F %T')" >> "$PAIRING_DIR/coordination.log" 2>/dev/null || true
+fi
+
+# 6. Update Noctalia button glyph to OFF
+python3 -c "
+conf = '$HOME/.config/noctalia/config.toml'
+with open(conf, 'r') as f:
+    lines = f.readlines()
+in_sec = False
+out = []
+for line in lines:
+    if line.strip() in ['[widget.second-monitor]', '[widget.vmon]']:
+        in_sec = True
+    elif in_sec and line.strip().startswith('['):
+        in_sec = False
+    if in_sec and line.strip().startswith('glyph ='):
+        out.append('glyph = \"screen-share-off\"\n')
+    else:
+        out.append(line)
+with open(conf, 'w') as f:
+    f.writelines(out)
+" 2>/dev/null || true
+
+noctalia msg notification-show "Second monitor" "Disabled" 2>/dev/null || notify-send "Second monitor" "Disabled" || true
+echo "Virtual monitor turned off."

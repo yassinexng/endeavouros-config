@@ -1,0 +1,6 @@
+[Unit]
+Description=Fetch and apply a random wallpaper
+[Service]
+Type=oneshot
+TimeoutStartSec=120
+ExecStart=%h/.local/bin/noctalia-wallpaper

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# proton-user-watchdog: Non-blocking, post-login Proton VPN connector.
+# Only attempts connection if an active default gateway (WiFi/Ethernet) is present.
+# Never blocks login, never freezes boot.
+
+PIDFILE="/tmp/proton-user-watchdog.pid"
+if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
+    exit 0
+fi
+echo "$$" > "$PIDFILE"
+trap 'rm -f "$PIDFILE"' EXIT
+
+# Background worker
+(
+    # Allow Hyprland desktop components to initialize
+    sleep 3
+
+    # Check if network route exists
+    for _ in {1..15}; do
+        if ip route | grep -q '^default'; then
+            # Network is up, check if proton is already connected
+            if ! nmcli -t -f NAME connection show --active | grep -qx "proton"; then
+                nmcli connection up proton >/dev/null 2>&1 || true
+            fi
+            break
+        fi
+        sleep 2
+    done
+) >/dev/null 2>&1 &

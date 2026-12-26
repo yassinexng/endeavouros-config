@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+import datetime as dt
+import json
+import re
+import sys
+import urllib.request
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+if len(sys.argv) < 2 or not sys.argv[1]:
+    print("[]")
+    sys.exit(0)
+
+source = sys.argv[1]
+if source.startswith(("http://", "https://")):
+    with urllib.request.urlopen(source, timeout=15) as response:
+        raw = response.read().decode("utf-8", "replace")
+else:
+    with open(source, "r", encoding="utf-8", errors="replace") as handle:
+        raw = handle.read()
+
+lines = []
+for line in raw.splitlines():
+    if line.startswith((" ", "\t")) and lines:
+        lines[-1] += line[1:]
+    else:
+        lines.append(line)
+
+events = []
+current = None
+for line in lines:
+    if line == "BEGIN:VEVENT":
+        current = {}
+        continue
+    if line == "END:VEVENT":
+        if current is not None:
+            events.append(current)
+        current = None
+        continue
+    if current is None or ":" not in line:
+        continue
+    name, value = line.split(":", 1)
+    key = name.split(";", 1)[0].upper()
+    if key in ("DTSTART", "DTEND", "SUMMARY", "DURATION"):
+        current[key] = value.strip()
+        tz = re.search(r'(?:^|;)TZID="?([^;"]+)', name, re.I)
+        if tz:
+            current[key + '_TZ'] = tz[1]
+
+def parse_date(event, key):
+    value = event.get(key, '')
+    if not value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value)
+        if not parsed.tzinfo and event.get(key + '_TZ'):
+            parsed = parsed.replace(tzinfo=ZoneInfo(event[key + '_TZ']))
+        return parsed.astimezone()
+    except (ValueError, ZoneInfoNotFoundError):
+        return None
+
+result = []
+for event in events:
+    start = parse_date(event, 'DTSTART')
+    if not start:
+        continue
+    all_day = 'T' not in event['DTSTART']
+    end = parse_date(event, 'DTEND') or start + (dt.timedelta(days=1) if all_day else dt.timedelta(minutes=1))
+    result.append({
+        "start": start.date().isoformat(),
+        "end": max(start, end-dt.timedelta(seconds=1)).date().isoformat(),
+        "time": '' if all_day else start.strftime('%H:%M'),
+        "until": int(end.timestamp()*1000),
+        "title": event.get("SUMMARY", ""),
+    })
+
+print(json.dumps(result))

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+action="${1:-}"
+gap_in=$(hyprctl getoption general:gaps_in -j 2>/dev/null | jq -r '.css // empty' | awk '{print $1}')
+[[ -n "$gap_in" ]] || gap_in=6
+gap_out=$(hyprctl getoption general:gaps_out -j 2>/dev/null | jq -r '.css // empty' | awk '{print $1}')
+[[ -n "$gap_out" ]] || gap_out=12
+opacity=$(hyprctl getoption decoration:active_opacity -j 2>/dev/null | jq -r '.float // empty')
+[[ -n "$opacity" ]] || opacity=1.0
+case "$action" in
+  gaps+)
+    new_in=$((gap_in + 2))
+    new_out=$((gap_out + 4))
+    hyprctl eval "hl.config({ general = { gaps_in = $new_in, gaps_out = $new_out } })" >/dev/null
+    ;;
+  gaps-)
+    new_in=$((gap_in > 2 ? gap_in - 2 : 0))
+    new_out=$((gap_out > 4 ? gap_out - 4 : 0))
+    hyprctl eval "hl.config({ general = { gaps_in = $new_in, gaps_out = $new_out } })" >/dev/null
+    ;;
+  opacity+)
+    new=$(awk -v o="$opacity" 'BEGIN{v=o+0.05; if(v>1)v=1; printf "%.2f", v}')
+    hyprctl eval "hl.config({ decoration = { active_opacity = $new, inactive_opacity = $new } })" >/dev/null
+    ;;
+  opacity-)
+    new=$(awk -v o="$opacity" 'BEGIN{v=o-0.05; if(v<0.5)v=0.5; printf "%.2f", v}')
+    hyprctl eval "hl.config({ decoration = { active_opacity = $new, inactive_opacity = $new } })" >/dev/null
+    ;;
+  reset)
+    hyprctl eval 'hl.config({ general = { gaps_in = 6, gaps_out = 12 }, decoration = { active_opacity = 1.0, inactive_opacity = 1.0, dim_inactive = false, dim_strength = 0.0 } })' >/dev/null
+    ;;
+  *)
+    echo "usage: $0 {gaps+|gaps-|opacity+|opacity-|reset}" >&2
+    exit 2
+    ;;
+esac

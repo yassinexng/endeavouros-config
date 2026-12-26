@@ -1,0 +1,13 @@
+[Unit]
+Description=Battery-aware Hyprland visuals
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/ink-power-watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

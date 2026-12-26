@@ -1,0 +1,4 @@
+# Caches and temporary files
+*.tmp
+*.log
+*~

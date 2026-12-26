@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""
+Warp the cursor into a newly opened window when Hyprland didn't.
+
+Some launch paths (e.g. `systemd-run --scope`, used by SUPER+Q/E/B keybinds)
+focus the new window but leave the pointer where it was. Listen for
+openwindow events on the Hyprland socket2 and, if the new window is the
+active window on the current workspace and the cursor is outside it,
+warp the cursor to its center. No-op when the cursor is already inside,
+so normal launches (which Hyprland warps itself) are untouched.
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
+
+def hyprctl_j(*args):
+    try:
+        out = subprocess.run(
+            ["hyprctl", "-j", *args],
+            capture_output=True, text=True, timeout=5, check=False,
+        )
+        return json.loads(out.stdout) if out.stdout.strip() else None
+    except Exception:
+        return None
+
+
+def warp_to_active(addr):
+    norm = lambda a: str(a).lower().removeprefix("0x")  # socket2 sends bare hex, hyprctl 0x-prefixed
+    for _ in range(5):
+        win = hyprctl_j("activewindow")
+        if win and norm(win.get("address", "")) == norm(addr):
+            break
+        time.sleep(0.1)
+    else:
+        return
+    cur = hyprctl_j("cursorpos")
+    at, size = win.get("at"), win.get("size")
+    if not cur or not at or not size:
+        return
+    x, y = cur.get("x"), cur.get("y")
+    if x is None or y is None:
+        return
+    if at[0] <= x < at[0] + size[0] and at[1] <= y < at[1] + size[1]:
+        return  # cursor already inside the window; leave it alone
+    cx, cy = int(at[0] + size[0] / 2), int(at[1] + size[1] / 2)
+    subprocess.run(
+        ["hyprctl", "dispatch",
+         f"hl.dsp.cursor.move({{x={cx}, y={cy}}})"],
+        capture_output=True, timeout=5, check=False,
+    )
+
+
+def main():
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    path = f"{os.environ.get('XDG_RUNTIME_DIR', '/run/user/' + str(os.getuid()))}/hypr/{sig}/.socket2.sock"
+    while True:
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.connect(path)
+                buf = s.makefile("rb")
+                for raw in buf:
+                    line = raw.decode(errors="replace").strip()
+                    if not line.startswith("openwindow>>"):
+                        continue
+                    parts = line[len("openwindow>>"):].split(",", 3)
+                    if len(parts) < 2:
+                        continue
+                    addr, ws = parts[0].strip(), parts[1].strip()
+                    active_ws = hyprctl_j("activeworkspace") or {}
+                    if str(active_ws.get("id")) != ws:
+                        continue  # opened on another workspace; don't steal cursor
+                    warp_to_active(addr)
+        except Exception as e:
+            print(f"ink-cursor-warp: {e}", file=sys.stderr, flush=True)
+            time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()

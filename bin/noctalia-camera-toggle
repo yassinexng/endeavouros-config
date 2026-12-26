@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Hardware-level camera privacy toggle, state cache and notification.
+#
+# The actual privileged switch is /usr/local/bin/camera-toggle-hw
+# (setuid root). This wrapper is what the dock button / keybind call.
+#
+# Usage: noctalia-camera-toggle [toggle|on|off|status]
+#   toggle (default)  flip camera hardware state, notify
+#   on / off          set an explicit state (used at boot), no notification
+#   status            refresh ~/.local/state/noctalia-camera-state and print it
+set -u
+
+HELPER="${CAMERA_TOGGLE_HELPER:-/usr/local/bin/camera-toggle-hw}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
+STATE_FILE="$STATE_DIR/noctalia-camera-state"
+mkdir -p "$STATE_DIR" 2>/dev/null || true
+
+notify() {
+    if command -v noctalia >/dev/null 2>&1; then
+        noctalia msg notification-show "Camera" "$1" >/dev/null 2>&1 && return 0
+    fi
+    command -v notify-send >/dev/null 2>&1 || return 0
+    notify-send -a "Camera" "Camera" "$1" >/dev/null 2>&1 || true
+}
+
+write_state() {
+    printf '%s\n' "$1" >"$STATE_FILE" 2>/dev/null || true
+}
+
+not_found() {
+    echo "Camera hardware switch not available" >&2
+    notify "Unavailable (Hardware switch not found)"
+    exit 1
+}
+
+cmd="${1:-toggle}"
+
+case "$cmd" in
+    status)
+        state="$("$HELPER" status 2>/dev/null)" || not_found
+        write_state "$state"
+        printf '%s\n' "$state"
+        ;;
+    on|off)
+        state="$("$HELPER" status 2>/dev/null)" || not_found
+        if { [ "$cmd" = "on" ] && [ "$state" = "ON" ]; } ||
+           { [ "$cmd" = "off" ] && [ "$state" = "OFF" ]; }; then
+            new="$state"
+        else
+            new="$("$HELPER" "$cmd" 2>/dev/null)" || not_found
+        fi
+        write_state "$new"
+        printf '%s\n' "$new"
+        ;;
+    toggle)
+        new="$("$HELPER" 2>/dev/null)" || not_found
+        write_state "$new"
+        if [ "$new" = "OFF" ]; then
+            notify "Disabled (Hardware Off)"
+        else
+            notify "Enabled (Hardware On)"
+        fi
+        printf '%s\n' "$new"
+        ;;
+    *)
+        echo "Usage: $0 [toggle|on|off|status]" >&2
+        exit 2
+        ;;
+esac

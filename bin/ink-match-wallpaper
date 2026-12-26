@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Print the local wallpaper whose dominant color is closest to the argument."""
+import colorsys
+import json
+import os
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+
+def dominant(path):
+    with Image.open(path) as img:
+        img = img.convert('RGB')
+        img.thumbnail((96, 96))
+        quantized = img.quantize(colors=8)
+        palette = quantized.getpalette()
+        counts = sorted(quantized.getcolors() or [], reverse=True)
+    for count, index in counts:
+        rgb = tuple(palette[index * 3:index * 3 + 3])
+        if max(rgb) > 32:  # skip near-black buckets
+            return rgb
+    return counts[0] and tuple(palette[counts[0][1] * 3:counts[0][1] * 3 + 3])
+
+
+def score(target, rgb):
+    th, ts, tv = colorsys.rgb_to_hsv(*(c / 255 for c in target))
+    h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
+    hue = abs(th - h)
+    hue = min(hue, 1 - hue) * 2  # 0..1 circular
+    return hue * (0.35 + 0.65 * min(ts, s)) + 0.25 * abs(tv - v) + 0.15 * abs(ts - s)
+
+
+def main():
+    target = tuple(int(sys.argv[1].lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
+    home = Path.home()
+    folders = [home / 'Pictures/Ink', home / 'Pictures/Wallpapers']
+    cache_file = home / '.cache/quickshell/album/wallpaper-colors.json'
+    try:
+        cache = json.loads(cache_file.read_text())
+    except (OSError, ValueError):
+        cache = {}
+    best = None
+    for folder in folders:
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.glob('*.jpg')) + sorted(folder.glob('*.png')):
+            key = str(path)
+            stamp = path.stat().st_mtime_ns
+            if cache.get(key, [None])[0] == stamp:
+                rgb = tuple(cache[key][1])
+            else:
+                try:
+                    rgb = dominant(path)
+                except Exception:
+                    continue
+                cache[key] = [stamp, list(rgb)]
+            value = score(target, rgb)
+            if best is None or value < best[0]:
+                best = (value, path)
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    cache_file.write_text(json.dumps(cache))
+    if best:
+        print(best[1])
+
+
+if __name__ == '__main__':
+    main()

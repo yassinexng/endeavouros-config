@@ -1,0 +1,4 @@
+#!/bin/sh
+# Block pushes while the tree contains personal identifiers.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec python3 bin/ink-privacy-guard --tree

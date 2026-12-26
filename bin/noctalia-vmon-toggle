@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# noctalia-vmon-toggle: 1-click toggle for wireless second monitor
+# Checks home LAN (timeout 3, non-blocking), toggles vmon-on or vmon-off,
+# and updates icon based on hyprctl monitors and wayvnc state.
+set -u
+
+GATEWAY_IP="${INK_GATEWAY_IP:?Set INK_GATEWAY_IP locally for virtual monitor support}"
+ACTION="${1:-toggle}"
+
+case "$ACTION" in
+    move)
+        hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = 6 }))" >/dev/null 2>&1 || true
+        noctalia msg notification-show "Second monitor" "Moved active window to Desktop" 2>/dev/null || true
+        exit 0
+        ;;
+    focus)
+        hyprctl eval "hl.dispatch(hl.dsp.focus({ workspace = 6 }))" >/dev/null 2>&1 || true
+        exit 0
+        ;;
+    toggle|*)
+        # 1. Home LAN check: disabled off home LAN and notifies "home LAN only" (timeout 3, non-blocking)
+        if ! (ip route 2>/dev/null | grep -q "${GATEWAY_IP%.*}." && timeout 3 ping -c 1 -W 3 "$GATEWAY_IP" >/dev/null 2>&1); then
+            noctalia msg notification-show "Second monitor" "home LAN only" 2>/dev/null || notify-send -a "Second monitor" "Second monitor" "home LAN only" 2>/dev/null || true
+            exit 0
+        fi
+
+        # 2. Check current state by checking hyprctl monitors for headless output AND whether wayvnc is running
+        if timeout 3 hyprctl monitors 2>/dev/null | grep -q "HEADLESS" && (timeout 3 pgrep -x wayvnc.bin >/dev/null 2>&1 || timeout 3 pgrep -x wayvnc >/dev/null 2>&1); then
+            # Currently ON -> Turn OFF
+            "$HOME/.local/bin/vmon-off"
+        else
+            # Currently OFF -> Turn ON
+            "$HOME/.local/bin/vmon-on"
+        fi
+        exit 0
+        ;;
+esac
