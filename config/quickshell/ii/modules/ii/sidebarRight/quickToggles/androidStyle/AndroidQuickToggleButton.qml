@@ -72,7 +72,8 @@ GroupButton {
     colBackgroundToggledActive: (altAction && expandedSize) ? colBackgroundActive : accentPlateActive
     buttonRadius: Appearance.rounding.small
     buttonRadiusPressed: Appearance.rounding.verysmall
-    property color colText: (toggled && enabled) ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+    property color colText: HudTokens.colText
+    property color colStatusText: (toggled && enabled) ? HudTokens.colNeutral : Appearance.colors.colOnLayer1
     property color colIcon: (toggled && enabled) ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
 
     background: Rectangle {
@@ -190,9 +191,9 @@ GroupButton {
                     }
                     font {
                         pixelSize: Appearance.font.pixelSize.smaller
-                        weight: 100
+                        weight: Font.Normal
                     }
-                    color: root.colText
+                    color: root.colStatusText
                     elide: Text.ElideRight
                     text: root.statusText
                 }

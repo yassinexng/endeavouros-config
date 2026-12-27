@@ -187,7 +187,7 @@ Item {
                                 implicitHeight: 4
                                 radius: HudTokens.radiusHairline
                                 color: chipBtn.modelData?.isPlaying ? HudTokens.colCyan : HudTokens.colMuted
-                                Behavior on color { ColorAnimation { duration: 120 } }
+                                Behavior on color { ColorAnimation { duration: Effects.duration(120) } }
                             }
                         }
 
@@ -402,7 +402,7 @@ Item {
                     height: progressArea.containsMouse ? 6 : 4
                     radius: HudTokens.radiusTiny
                     color: ColorUtils.applyAlpha(HudTokens.colSurfaceHigh, HudTokens.alpha88)
-                    Behavior on height { NumberAnimation { duration: 120 } }
+                    Behavior on height { NumberAnimation { duration: Effects.duration(120) } }
 
                     Rectangle {
                         anchors {
@@ -413,7 +413,7 @@ Item {
                         width: parent.width * progressContainer.progressRatio
                         radius: HudTokens.radiusTiny
                         color: progressArea.containsMouse ? HudTokens.colViolet : HudTokens.colCyan
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: Effects.duration(150) } }
                     }
                 }
 

@@ -194,14 +194,27 @@ Singleton {
     }
 
     // Status update
+    property var rerunQueue: []
+    function restartProc(proc) {
+        if (!proc.running) { proc.running = true; return }
+        // Let the current read finish, then read once more; killing it would lose both
+        if (root.rerunQueue.includes(proc)) return
+        root.rerunQueue.push(proc)
+        const again = () => {
+            proc.exited.disconnect(again)
+            root.rerunQueue = root.rerunQueue.filter(p => p !== proc)
+            Qt.callLater(() => { proc.running = true })
+        }
+        proc.exited.connect(again)
+    }
     function update() {
         updateConnectionType.startCheck();
-        wifiStatusProcess.running = true;
-        updateNetworkName.running = true;
-        getNetworks.running = true;
-        checkVpnProc.running = true;
-        updateWifiDetails.running = true;
-        updateSavedSsids.running = true;
+        restartProc(wifiStatusProcess);
+        restartProc(updateNetworkName);
+        restartProc(getNetworks);
+        restartProc(checkVpnProc);
+        restartProc(updateWifiDetails);
+        restartProc(updateSavedSsids);
     }
 
     Process {
@@ -299,11 +312,11 @@ Singleton {
     Process {
         id: updateConnectionType
         property string buffer
+        onStarted: buffer = ""
         command: ["sh", "-c", "nmcli -t -f TYPE,STATE d status && nmcli -t -f CONNECTIVITY g"]
         running: true
         function startCheck() {
-            buffer = "";
-            updateConnectionType.running = true;
+            root.restartProc(updateConnectionType);
         }
         stdout: SplitParser {
             onRead: data => {

@@ -23,7 +23,8 @@ Scope {
         implicitWidth: sidebarWidth
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "quickshell:sidebarRight"
-        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: Notifications.composer?.replyWindow === panelWindow ? WlrKeyboardFocus.Exclusive
+            : GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
         anchors {
@@ -36,6 +37,7 @@ Scope {
             if (visible) {
                 GlobalFocusGrab.addDismissable(panelWindow);
             } else {
+                if (Notifications.composer?.replyWindow === panelWindow) Notifications.composer.finish(false);
                 GlobalFocusGrab.removeDismissable(panelWindow);
             }
         }

@@ -95,9 +95,9 @@ Singleton {
     property bool isSuspendingAndNotCharging: allowAutomaticSuspend && isSuspending && !isCharging
     property bool isFullAndCharging: isFull && isCharging
 
-    property real energyRate: UPower.displayDevice.changeRate
-    property real timeToEmpty: UPower.displayDevice.timeToEmpty
-    property real timeToFull: UPower.displayDevice.timeToFull
+    property real energyRate: UPower.displayDevice?.changeRate ?? 0
+    property real timeToEmpty: UPower.displayDevice?.timeToEmpty ?? 0
+    property real timeToFull: UPower.displayDevice?.timeToFull ?? 0
 
     property real health: (function() {
         const devList = UPower.devices.values;

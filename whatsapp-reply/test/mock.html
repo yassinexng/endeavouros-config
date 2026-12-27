@@ -1,0 +1,48 @@
+<!doctype html>
+<html class="dark"><title>Offline WhatsApp fixture</title>
+<body>
+  <main id="main">
+    <header><span dir="auto" title="Other">Other</span></header>
+    <footer><div role="textbox" contenteditable="true"><p><br></p></div></footer>
+  </main>
+  <script>
+    const header = document.querySelector('header');
+    const editor = document.querySelector('[contenteditable]');
+    const sent = [];
+    let clicks = 0, shown = 0;
+    editor.oninput = () => {
+      if (document.querySelector('button')) return;
+      const button = document.createElement('button');
+      button.setAttribute('aria-label', 'Send');
+      button.onclick = () => {
+        sent.push([header.textContent, editor.textContent]);
+        editor.innerHTML = '<p><br></p>';
+        button.remove();
+      };
+      editor.after(button);
+    };
+    function incoming(tag, mode) {
+      const n = new Notification('Ada', {body: 'Message ' + tag, tag,
+        icon: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='});
+      n.addEventListener('show', () => shown++, {once: true});
+      n.onclick = () => {
+        ++clicks;
+        n.close();
+        header.replaceChildren();
+        editor.innerHTML = '<p><br></p>';
+        if (mode === 'timeout') return;
+        const span = document.createElement('span');
+        span.dir = 'auto';
+        span.title = span.textContent = mode === 'wrong' ? 'Grace' : 'Ada';
+        header.append(span);
+        if (mode === 'ambiguous') {
+          const alternate = document.createElement('span');
+          alternate.dir = 'auto';
+          alternate.textContent = 'Grace';
+          header.append(alternate);
+        }
+        if (mode === 'draft') editor.textContent = 'my draft';
+      };
+      return n instanceof Notification;
+    }
+  </script>

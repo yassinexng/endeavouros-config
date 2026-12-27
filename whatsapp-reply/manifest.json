@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "WhatsApp Reply from Notifications",
+  "version": "1.0.0",
+  "description": "Inline-reply to WhatsApp Web messages from desktop notifications. Stores no messages.",
+  "permissions": ["notifications", "storage"],
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["main.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "css": ["inkit.css"],
+      "js": ["selectors.js", "bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

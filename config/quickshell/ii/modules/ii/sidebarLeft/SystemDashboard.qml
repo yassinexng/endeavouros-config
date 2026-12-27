@@ -28,7 +28,8 @@ Item {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            sysStatsProc.running = true;
+            statsParser.lineIdx = 0;
+            if (!sysStatsProc.running) sysStatsProc.running = true;
         }
     }
 
@@ -43,6 +44,7 @@ Item {
             `cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 45000`
         ]
         stdout: SplitParser {
+            id: statsParser
             property int lineIdx: 0
             onRead: data => {
                 const line = data.trim();
@@ -97,10 +99,13 @@ Item {
 
                 StyledText {
                     text: Translation.tr("System Overview")
+                    font.family: Typo.header.fontFamily
                     font.pixelSize: Typo.header.pixelSize
-                    font.weight: Font.Bold
+                    font.weight: Typo.header.weight
                     color: HudTokens.colTextHigh
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
                 }
 
                 StyledText {
@@ -172,7 +177,7 @@ Item {
                             width: Math.max(4, parent.width * (root.cpuUsage / 100.0))
                             radius: HudTokens.radiusTiny
                             color: root.cpuUsage > 80 ? HudTokens.colPink : HudTokens.colCyan
-                            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutQuad } }
+                            Behavior on width { NumberAnimation { duration: Effects.duration(300); easing.type: Easing.OutQuad } }
                         }
                     }
                 }
@@ -232,7 +237,7 @@ Item {
                             width: Math.max(4, parent.width * Math.min(1.0, root.memUsage))
                             radius: HudTokens.radiusTiny
                             color: root.memUsage > 0.85 ? HudTokens.colPink : HudTokens.colViolet
-                            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutQuad } }
+                            Behavior on width { NumberAnimation { duration: Effects.duration(300); easing.type: Easing.OutQuad } }
                         }
                     }
                 }
@@ -292,7 +297,7 @@ Item {
                             width: Math.max(4, parent.width * Math.min(1.0, root.diskUsage))
                             radius: HudTokens.radiusTiny
                             color: HudTokens.colBlue
-                            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutQuad } }
+                            Behavior on width { NumberAnimation { duration: Effects.duration(300); easing.type: Easing.OutQuad } }
                         }
                     }
                 }
@@ -317,7 +322,7 @@ Item {
                     RippleButton {
                         Layout.fillWidth: true
                         implicitHeight: 38
-                        buttonRadius: 8
+                        buttonRadius: HudTokens.radiusSmall
                         colBackground: ColorUtils.applyAlpha(HudTokens.surfaceStep3, HudTokens.alpha88)
                         colBackgroundHover: ColorUtils.applyAlpha(HudTokens.colSurfaceHigh, HudTokens.alpha88)
                         colRipple: ColorUtils.applyAlpha(HudTokens.colViolet, HudTokens.alpha25)
@@ -336,7 +341,7 @@ Item {
                     RippleButton {
                         Layout.fillWidth: true
                         implicitHeight: 38
-                        buttonRadius: 8
+                        buttonRadius: HudTokens.radiusSmall
                         colBackground: ColorUtils.applyAlpha(HudTokens.surfaceStep3, HudTokens.alpha88)
                         colBackgroundHover: ColorUtils.applyAlpha(HudTokens.colSurfaceHigh, HudTokens.alpha88)
                         colRipple: ColorUtils.applyAlpha(HudTokens.colViolet, HudTokens.alpha25)
@@ -355,7 +360,7 @@ Item {
                     RippleButton {
                         Layout.fillWidth: true
                         implicitHeight: 38
-                        buttonRadius: 8
+                        buttonRadius: HudTokens.radiusSmall
                         colBackground: ColorUtils.applyAlpha(HudTokens.surfaceStep3, HudTokens.alpha88)
                         colBackgroundHover: ColorUtils.applyAlpha(HudTokens.colSurfaceHigh, HudTokens.alpha88)
                         colRipple: ColorUtils.applyAlpha(HudTokens.colViolet, HudTokens.alpha25)

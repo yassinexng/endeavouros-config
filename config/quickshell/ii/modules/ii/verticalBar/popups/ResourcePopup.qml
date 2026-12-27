@@ -241,7 +241,7 @@ PanelWindow {
                                 height: parent.height
                                 radius: HudTokens.radiusTiny
                                 color: ResourceUsage.cpuUsage > 0.8 ? HudTokens.colPink : HudTokens.colBlue
-                                Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
+                                Behavior on width { NumberAnimation { duration: Effects.duration(250); easing.type: Easing.OutQuad } }
                             }
                         }
 
@@ -339,7 +339,7 @@ PanelWindow {
                                 height: parent.height
                                 radius: HudTokens.radiusTiny
                                 color: ResourceUsage.memoryUsedPercentage > 0.85 ? HudTokens.colPink : HudTokens.colViolet
-                                Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
+                                Behavior on width { NumberAnimation { duration: Effects.duration(250); easing.type: Easing.OutQuad } }
                             }
                         }
 
@@ -435,7 +435,7 @@ PanelWindow {
                                 height: parent.height
                                 radius: HudTokens.radiusTiny
                                 color: HudTokens.colCyan
-                                Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
+                                Behavior on width { NumberAnimation { duration: Effects.duration(250); easing.type: Easing.OutQuad } }
                             }
                         }
 

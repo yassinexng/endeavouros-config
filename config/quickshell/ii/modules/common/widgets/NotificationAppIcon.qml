@@ -19,6 +19,10 @@ MaterialShape { // App icon
     property real materialIconSize: implicitSize * materialIconScale
     property real appIconSize: implicitSize * appIconScale
     property real smallAppIconSize: implicitSize * smallAppIconScale
+    property bool imageFailed: false
+    property bool appIconFailed: false
+    onImageChanged: imageFailed = false
+    onAppIconChanged: appIconFailed = false
 
     implicitSize: 38 * scale
     property list<var> urgentShapes: [
@@ -30,7 +34,7 @@ MaterialShape { // App icon
     color: isUrgent ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
     Loader {
         id: materialSymbolLoader
-        active: root.appIcon == "" && root.image == ""
+        active: (root.image == "" || root.imageFailed) && (root.appIcon == "" || root.appIconFailed)
         anchors.fill: parent
         sourceComponent: MaterialSymbol {
             text: {
@@ -48,18 +52,19 @@ MaterialShape { // App icon
     }
     Loader {
         id: appIconLoader
-        active: root.image == "" && root.appIcon != ""
+        active: (root.image == "" || root.imageFailed) && root.appIcon != "" && !root.appIconFailed
         anchors.centerIn: parent
         sourceComponent: IconImage {
             id: appIconImage
             implicitSize: root.appIconSize
             asynchronous: true
             source: Quickshell.iconPath(root.appIcon ? root.appIcon : "dialog-information", "dialog-information")
+            onStatusChanged: if (status === Image.Error) root.appIconFailed = true
         }
     }
     Loader {
         id: notifImageLoader
-        active: root.image != ""
+        active: root.image != "" && !root.imageFailed
         anchors.fill: parent
         sourceComponent: Item {
             anchors.fill: parent
@@ -73,6 +78,7 @@ MaterialShape { // App icon
                 cache: false
                 antialiasing: true
                 asynchronous: true
+                onStatusChanged: if (status === Image.Error) root.imageFailed = true
 
                 layer.enabled: true
                 layer.effect: OpacityMask {

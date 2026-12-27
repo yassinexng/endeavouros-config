@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "HyprlandDataPolicy.js" as HyprlandPolicy
 
 /**
  * Provides access to some Hyprland data not available in Quickshell.Hyprland.
@@ -21,6 +22,9 @@ Singleton {
     property var activeWorkspace: null
     property var monitors: []
     property var layers: ({})
+    property string lastActiveAddress: ""
+    property bool refreshScheduled: false
+    signal configReloaded()
 
     // Convenient stuff
 
@@ -33,7 +37,7 @@ Singleton {
     }
 
     function hyprlandClientsForWorkspace(workspace) {
-        return root.windowList.filter(win => win.workspace.id === workspace);
+        return root.windowList.filter(win => win?.workspace?.id === workspace);
     }
 
     function clientForToplevel(toplevel) {
@@ -46,24 +50,38 @@ Singleton {
 
     // Internals
 
+    component Query: Process {
+        id: query
+        property bool pending: false
+        function refresh() {
+            pending = HyprlandPolicy.queueOrStart(running) === "queue";
+            if (!pending) running = true;
+        }
+        function drain() {
+            if (HyprlandPolicy.shouldRerun(running, pending)) refresh();
+        }
+        onExited: Qt.callLater(query.drain)
+    }
+
     function updateWindowList() {
-        getClients.running = true;
+        getClients.refresh();
     }
 
     function updateLayers() {
-        getLayers.running = true;
+        getLayers.refresh();
     }
 
     function updateMonitors() {
-        getMonitors.running = true;
+        getMonitors.refresh();
     }
 
     function updateWorkspaces() {
-        getWorkspaces.running = true;
-        getActiveWorkspace.running = true;
+        getWorkspaces.refresh();
+        getActiveWorkspace.refresh();
     }
 
     function updateAll() {
+        refreshScheduled = false;
         updateWindowList();
         updateMonitors();
         updateLayers();
@@ -71,7 +89,7 @@ Singleton {
     }
 
     function biggestWindowForWorkspace(workspaceId) {
-        const windowsInThisWorkspace = HyprlandData.windowList.filter(w => w.workspace.id == workspaceId);
+        const windowsInThisWorkspace = HyprlandData.windowList.filter(w => w?.workspace?.id == workspaceId);
         return windowsInThisWorkspace.reduce((maxWin, win) => {
             const maxArea = (maxWin?.size?.[0] ?? 0) * (maxWin?.size?.[1] ?? 0);
             const winArea = (win?.size?.[0] ?? 0) * (win?.size?.[1] ?? 0);
@@ -87,79 +105,115 @@ Singleton {
         target: Hyprland
 
         function onRawEvent(event) {
-            // console.log("Hyprland raw event:", event.name);
-            if (["openlayer", "closelayer", "screencast"].includes(event.name)) return;
-            updateAll()
+            if (event.name === "configreloaded") root.configReloaded();
+            const parts = event.name === "windowtitlev2" ? event.parse(2) : null;
+            const address = parts ? parts[0] : event.data;
+            const action = HyprlandPolicy.actionFor(event.name, address, root.lastActiveAddress);
+            if (action === "ignore") return;
+            if (action === "title") {
+                const update = HyprlandPolicy.windowTitleUpdate(parts);
+                const win = update && root.windowByAddress[update.address];
+                if (win && win.title !== update.title) {
+                    win.title = update.title;
+                    root.windowByAddressChanged();
+                    root.windowListChanged();
+                }
+                return;
+            }
+            if (action === "refresh") root.lastActiveAddress = HyprlandPolicy.normalizedAddress(address);
+            if (HyprlandPolicy.shouldSchedule(root.refreshScheduled)) {
+                root.refreshScheduled = true;
+                Qt.callLater(root.updateAll);
+            }
         }
     }
 
-    Process {
+    Query {
         id: getClients
         command: ["hyprctl", "clients", "-j"]
         stdout: StdioCollector {
             id: clientsCollector
             onStreamFinished: {
-                root.windowList = JSON.parse(clientsCollector.text)
-                let tempWinByAddress = {};
-                for (var i = 0; i < root.windowList.length; ++i) {
-                    var win = root.windowList[i];
-                    tempWinByAddress[win.address] = win;
-                }
-                root.windowByAddress = tempWinByAddress;
-                root.addresses = root.windowList.map(win => win.address);
+                try {
+                    const windowList = JSON.parse(clientsCollector.text)
+                    if (!Array.isArray(windowList)) return;
+                    let tempWinByAddress = {};
+                    for (var i = 0; i < windowList.length; ++i) {
+                        var win = windowList[i];
+                        tempWinByAddress[win.address] = win;
+                    }
+                    root.windowByAddress = tempWinByAddress;
+                    root.addresses = windowList.map(win => win.address);
+                    root.windowList = windowList;
+                } catch (e) { console.warn("[HyprlandData] clients:", e); }
             }
         }
     }
 
-    Process {
+    Query {
         id: getMonitors
         command: ["hyprctl", "monitors", "-j"]
         stdout: StdioCollector {
             id: monitorsCollector
             onStreamFinished: {
-                root.monitors = JSON.parse(monitorsCollector.text);
+                try {
+                    const result = JSON.parse(monitorsCollector.text);
+                    if (Array.isArray(result)) root.monitors = result;
+                }
+                catch (e) { console.warn("[HyprlandData] monitors:", e); }
             }
         }
     }
 
-    Process {
+    Query {
         id: getLayers
         command: ["hyprctl", "layers", "-j"]
         stdout: StdioCollector {
             id: layersCollector
             onStreamFinished: {
-                root.layers = JSON.parse(layersCollector.text);
+                try {
+                    const result = JSON.parse(layersCollector.text);
+                    if (result && typeof result === "object" && !Array.isArray(result)) root.layers = result;
+                }
+                catch (e) { console.warn("[HyprlandData] layers:", e); }
             }
         }
     }
 
-    Process {
+    Query {
         id: getWorkspaces
         command: ["hyprctl", "workspaces", "-j"]
         stdout: StdioCollector {
             id: workspacesCollector
             onStreamFinished: {
-                var rawWorkspaces = JSON.parse(workspacesCollector.text);
-                // Filter out invalid workspace ids (e.g. lock-screen temp workspace 2147483647 - N)
-                root.workspaces = rawWorkspaces.filter(ws => ws.id >= 1 && ws.id <= 100);
-                let tempWorkspaceById = {};
-                for (var i = 0; i < root.workspaces.length; ++i) {
-                    var ws = root.workspaces[i];
-                    tempWorkspaceById[ws.id] = ws;
-                }
-                root.workspaceById = tempWorkspaceById;
-                root.workspaceIds = root.workspaces.map(ws => ws.id);
+                try {
+                    var rawWorkspaces = JSON.parse(workspacesCollector.text);
+                    if (!Array.isArray(rawWorkspaces)) return;
+                    // Filter out invalid workspace ids (e.g. lock-screen temp workspace 2147483647 - N)
+                    root.workspaces = rawWorkspaces.filter(ws => ws.id >= 1 && ws.id <= 100);
+                    let tempWorkspaceById = {};
+                    for (var i = 0; i < root.workspaces.length; ++i) {
+                        var ws = root.workspaces[i];
+                        tempWorkspaceById[ws.id] = ws;
+                    }
+                    root.workspaceById = tempWorkspaceById;
+                    root.workspaceIds = root.workspaces.map(ws => ws.id);
+                } catch (e) { console.warn("[HyprlandData] workspaces:", e); }
             }
         }
     }
 
-    Process {
+    Query {
         id: getActiveWorkspace
         command: ["hyprctl", "activeworkspace", "-j"]
         stdout: StdioCollector {
             id: activeWorkspaceCollector
             onStreamFinished: {
-                root.activeWorkspace = JSON.parse(activeWorkspaceCollector.text);
+                try {
+                    const result = JSON.parse(activeWorkspaceCollector.text);
+                    if (result && typeof result.id === "number") root.activeWorkspace = result;
+                }
+                catch (e) { console.warn("[HyprlandData] activeworkspace:", e); }
             }
         }
     }

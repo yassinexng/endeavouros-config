@@ -40,8 +40,12 @@ def active(before, after):
 if __name__ == '__main__':
     folder = directory()
     previous = snapshot(folder)
+    state = None
     while True:
         time.sleep(.75)
         current = snapshot(folder)
-        print('active' if active(previous, current) else 'idle', flush=True)
+        new_state = 'active' if active(previous, current) else 'idle'
+        if new_state != state:
+            print(new_state, flush=True)
+            state = new_state
         previous = current

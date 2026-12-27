@@ -111,9 +111,8 @@ Button {
         }
 
         onPressAndHold: () => {
-            altAction();
+            if (root.altAction) root.altAction();
             root.down = false;
-            root.clicked = false;
         };
     }
 

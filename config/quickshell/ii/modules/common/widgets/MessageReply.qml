@@ -1,47 +1,62 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.modules.common
 
 RowLayout {
     id: reply
     required property var entry
+    required property bool cardHovered
+    readonly property var replyWindow: QsWindow.window
     readonly property var message: entry?.notification ?? null
-    readonly property bool canWrite: !!message?.hasInlineReply
-    readonly property bool editing: canWrite && Notifications.composingId === entry?.notificationId
+    readonly property bool canWrite: !!message?.tracked && !!message.hasInlineReply
+    readonly property bool editing: Notifications.composer === reply
+    readonly property bool sent: !!entry?.sent?.running
     readonly property bool openChat: !canWrite && /whatsapp/i.test((entry?.appName ?? '') + ' ' + (entry?.summary ?? ''))
         && !!message?.actions?.some(a => a.identifier === 'default')
         && !message?.actions?.some(a => /reply/i.test(a.text))
-    visible: !Notifications.privateView && (canWrite || openChat)
+    visible: !Notifications.privateView && (canWrite || openChat || editing || sent || !!entry?.draft)
     Layout.fillWidth: true
     spacing: 8
-    function finish() {
-        if (entry && Notifications.composingId === entry.notificationId) {
-            Notifications.composingId = -1
-            if (entry.popup) entry.timer?.restart()
-        }
-        input.clear()
+    function begin() {
+        if (!visible || sent || !entry || (!canWrite && !entry.draft)) return
+        Notifications.composer?.finish(false)
+        entry.replyApp = entry.appName
+        Notifications.cancelTimeout(entry.notificationId)
+        input.text = entry.draft
+        Notifications.composer = reply
+        Qt.callLater(() => { if (reply.editing) input.forceActiveFocus() })
+    }
+    function finish(clear = true) {
+        if (!editing) return
+        input.focus = false
+        Notifications.composer = null
+        if (!entry) return
+        if (clear) entry.draft = ''
+        if (sent) return
+        if (!message && !entry.draft) Notifications.discardNotification(entry.notificationId)
+        else if (entry.popup) entry.timer?.restart()
     }
     function send() {
-        if (!editing || !visible || !input.text.trim()) return
-        const id = entry.notificationId
-        message.sendInlineReply(input.text.trim())
+        if (!editing || !visible || !input.text.trim() || !canWrite) return
+        if (!Notifications.list.includes(entry)) return
+        try { message.sendInlineReply(input.text.trim()) }
+        catch (error) { console.warn('[Reply] Could not send:', error); return }
+        entry.sent.restart()
         finish()
-        Notifications.timeoutNotification(id)
     }
-    onEditingChanged: {
-        if (editing) {
-            Notifications.cancelTimeout(entry.notificationId)
-            Qt.callLater(() => { if (reply.editing) input.forceActiveFocus() })
-        } else input.clear()
+    onVisibleChanged: if (!visible) finish(false)
+    Component.onDestruction: {
+        finish(false)
     }
-    onVisibleChanged: if (!visible && editing) finish()
-    Component.onDestruction: if (editing) finish()
     TextField {
         id: input
         Layout.fillWidth: true; Layout.minimumWidth: 0
         visible: reply.editing
+        selectByMouse: true
+        onTextEdited: if (reply.entry) reply.entry.draft = text
         placeholderText: reply.message?.inlineReplyPlaceholder || Translation.tr('Reply')
         color: HudTokens.colText; placeholderTextColor: HudTokens.colMuted
         background: Rectangle { radius: HudTokens.radiusSmall; color: HudTokens.surfaceStep2; border.color: input.activeFocus ? HudTokens.accent : HudTokens.edge }
@@ -50,19 +65,22 @@ RowLayout {
     }
     RippleButton {
         implicitHeight: 32; implicitWidth: label.implicitWidth + 24
-        enabled: !reply.editing || input.text.trim().length > 0
+        enabled: !reply.sent && (!reply.editing || (reply.canWrite && input.text.trim().length > 0))
         Accessible.name: label.text
         colBackground: HudTokens.colSurfaceHigh
         contentItem: StyledText {
             id: label
-            text: reply.openChat ? Translation.tr('Open chat') : reply.editing ? Translation.tr('Send') : Translation.tr('Reply')
+            text: reply.sent ? Translation.tr('Sent')
+                : reply.editing ? (reply.canWrite ? Translation.tr('Send') : Translation.tr('Unavailable'))
+                : reply.entry?.draft ? Translation.tr('Draft')
+                : reply.openChat ? Translation.tr('Open chat') : Translation.tr('Reply')
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             color: HudTokens.accent
         }
         onClicked: {
-            if (reply.openChat) Notifications.attemptInvokeAction(reply.entry.notificationId, 'default')
-            else if (reply.editing) reply.send()
-            else Notifications.composingId = reply.entry.notificationId
+            if (reply.editing) reply.send()
+            else if (reply.openChat && !reply.entry?.draft) Notifications.attemptInvokeAction(reply.entry.notificationId, 'default')
+            else reply.begin()
         }
     }
     RippleButton {

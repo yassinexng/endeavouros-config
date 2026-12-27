@@ -13,6 +13,7 @@ Item { // Notification item area
     id: root
     property var notificationObject
     property var liveEntry: null
+    HoverHandler { id: cardHover }
     property bool expanded: false
     property bool onlyNotification: false
     property real fontSize: Appearance.font.pixelSize.small
@@ -49,7 +50,7 @@ Item { // Notification item area
     }
 
     function destroyWithAnimation(left = false) {
-        root.qmlParent.resetDrag()
+        if (root.qmlParent) root.qmlParent.resetDrag()
         background.anchors.leftMargin = background.anchors.leftMargin; // Break binding
         destroyAnimation.left = left;
         destroyAnimation.running = true;
@@ -74,7 +75,7 @@ Item { // Notification item area
             easing.type: Easing.OutQuad
         }
         onFinished: () => {
-            Notifications.discardNotification(notificationObject.notificationId);
+            if (notificationObject) Notifications.discardNotification(notificationObject.notificationId);
         }
     }
 
@@ -93,13 +94,13 @@ Item { // Notification item area
         }
 
         onDraggingChanged: () => {
-            if (dragging) {
+            if (dragging && root.qmlParent) {
                 root.qmlParent.dragIndex = root.index ?? root.parent.children.indexOf(root);
             }
         }
 
         onDragDiffXChanged: () => {
-            root.qmlParent.dragDistance = dragDiffX;
+            if (root.qmlParent) root.qmlParent.dragDistance = dragDiffX;
         }
 
         onDragReleased: (diffX, diffY) => {
@@ -182,13 +183,15 @@ Item { // Notification item area
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
 
-            RowLayout { // Summary row
+            ColumnLayout { // Summary row: title and body on their own lines
                 id: summaryRow
+                TapHandler { enabled: itemReply.canWrite && !itemReply.editing; onTapped: itemReply.begin() }
                 visible: !root.onlyNotification || !root.expanded
                 Layout.fillWidth: true
+                spacing: 2
                 StyledText {
                     id: summaryText
-                    Layout.fillWidth: summaryTextMetrics.width >= root.width * root.summaryElideRatio
+                    Layout.fillWidth: true
                     visible: !root.onlyNotification
                     font.pixelSize: root.fontSize
                     font.weight: Font.DemiBold
@@ -215,7 +218,7 @@ Item { // Notification item area
                 }
             }
 
-            MessageReply { entry: root.liveEntry }
+            MessageReply { id: itemReply; entry: root.liveEntry; cardHovered: cardHover.hovered }
             ColumnLayout { // Expanded content
                 id: expandedContentColumn
                 Layout.fillWidth: true

@@ -16,6 +16,7 @@ MouseArea { // Notification group area
     property var notifications: notificationGroup?.notifications ?? []
     property int notificationCount: notifications.length
     property bool multipleNotifications: notificationCount > 1
+    readonly property var heldReply: notifications.find(n => n.held)
     property bool expanded: false
     property bool popup: false
     property real padding: 10
@@ -49,7 +50,7 @@ MouseArea { // Notification group area
         dragIndexDiff == 2 ? (parentDragDistance * 0.1) : 0
 
     function destroyWithAnimation(left = false) {
-        root.qmlParent.resetDrag()
+        if (root.qmlParent) root.qmlParent.resetDrag()
         background.anchors.leftMargin = background.anchors.leftMargin; // Break binding
         destroyAnimation.left = left;
         destroyAnimation.running = true;
@@ -111,13 +112,13 @@ MouseArea { // Notification group area
         }
 
         onDraggingChanged: () => {
-            if (dragging) {
+            if (dragging && root.qmlParent) {
                 root.qmlParent.dragIndex = root.index ?? root.parent.children.indexOf(root);
             }
         }
 
         onDragDiffXChanged: () => {
-            root.qmlParent.dragDistance = dragDiffX;
+            if (root.qmlParent) root.qmlParent.dragDistance = dragDiffX;
         }
 
         onDragReleased: (diffX, diffY) => {
@@ -152,7 +153,7 @@ MouseArea { // Notification group area
         }
 
         clip: true
-        implicitHeight: root.expanded ?
+        implicitHeight: root.expanded || root.heldReply ?
             row.implicitHeight + padding * 2 :
             Math.min(260, row.implicitHeight + padding * 2)
 
@@ -287,8 +288,13 @@ MouseArea { // Notification group area
                         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                     }
                     model: ScriptModel {
-                        values: root.expanded ? root.notifications.slice().reverse() :
-                            root.notifications.slice(-2).reverse()
+                        values: {
+                            if (root.expanded) return root.notifications.slice().reverse();
+                            const recent = root.notifications.slice(-2).reverse();
+                            // A new arrival must not evict the editor or its Sent feedback.
+                            if (root.heldReply && !recent.includes(root.heldReply)) recent[1] = root.heldReply;
+                            return recent;
+                        }
                     }
                     delegate: NotificationItem {
                         required property int index
@@ -297,7 +303,7 @@ MouseArea { // Notification group area
                         liveEntry: modelData
                         expanded: root.expanded
                         onlyNotification: (root.notificationCount === 1)
-                        opacity: (!root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1
+                        opacity: (!modelData.held && !root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1
                         visible: root.expanded || (index < 2)
                         anchors.left: parent?.left
                         anchors.right: parent?.right

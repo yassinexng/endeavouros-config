@@ -221,6 +221,52 @@ Flickable {
             StudioSwitch { label: 'Reduce motion'; keyPath: 'appearance.reduceMotion'; stateValue: Config.options.appearance.reduceMotion }
         }
         StudioSection {
+            id: windowsSection
+            heading: 'Windows'; glyph: 'select_window'
+            Layout.fillHeight: false
+            readonly property var prefs: Config.options.windows
+            readonly property var sizes: [
+                ['Border width', 'borderWidth', 0, 4], ['Rounding', 'rounding', 0, 24],
+                ['Inner gaps', 'gapsIn', 0, 32], ['Outer gaps', 'gapsOut', 0, 64],
+                ['Resize step', 'resizeStep', 2, 100], ['Border grab', 'borderGrab', 0, 24]
+            ]
+            Repeater {
+                model: windowsSection.sizes
+                RowLayout {
+                    id: sizeRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    StyledText { Layout.preferredWidth: 108; text: sizeRow.modelData[0] }
+                    StyledSlider {
+                        id: amount
+                        Accessible.name: sizeRow.modelData[0]
+                        from: sizeRow.modelData[2]; to: sizeRow.modelData[3]; stepSize: 1
+                        usePercentTooltip: false; snapMode: Slider.SnapAlways
+                        value: Config.options.windows[sizeRow.modelData[1]]
+                        onMoved: Config.setNestedValue('windows.' + sizeRow.modelData[1], Math.round(value))
+                    }
+                    StyledText { Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight; text: Math.round(amount.value) + ' px' }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                StyledText { text: 'Animation speed'; Layout.fillWidth: true }
+                StyledComboBox {
+                    model: ['calm', 'normal', 'fast']
+                    currentIndex: model.indexOf(windowsSection.prefs.animationSpeed)
+                    onActivated: Config.setNestedValue('windows.animationSpeed', currentText)
+                }
+            }
+            StudioSwitch { label: 'Borders follow the music'; keyPath: 'windows.followMusic'; stateValue: windowsSection.prefs.followMusic }
+            Panels.Chip {
+                text: 'Reset'
+                onClicked: {
+                    const keys = windowsSection.sizes.map(item => item[1]).concat(['followMusic', 'animationSpeed']);
+                    for (const key of keys) Config.setNestedValue('windows.' + key, Config.defaults['windows.' + key]);
+                }
+            }
+        }
+        StudioSection {
             heading: 'Sound'; glyph: 'tune'
             Layout.fillHeight: false
             Layout.alignment: Qt.AlignTop

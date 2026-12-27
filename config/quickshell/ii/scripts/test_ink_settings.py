@@ -66,6 +66,18 @@ class Settings(unittest.TestCase):
         self.op('sync', '{"bar.vertical":true}')
         self.assertEqual(self.read(), {**SAMPLE, 'ink': {'version': 1}})
 
+    def test_windows(self):
+        settings = dict(borderWidth=0, rounding=24, gapsIn=0, gapsOut=64, resizeStep=20,
+                        borderGrab=8, animationSpeed='fast', followMusic=False)
+        self.op('sync', encode({'windows.' + key: value for key, value in settings.items()}))
+        self.assertEqual(self.read()['windows'], settings)
+        self.assertEqual(Store().run('sync', b'{}')['values']['windows.resizeStep'], 20)
+        for key, value in dict(borderWidth=5, rounding=25, gapsIn=-1, gapsOut=65,
+                               resizeStep=0, borderGrab=25, animationSpeed='instant', followMusic=1).items():
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.op('stage', encode({'windows': {key: value}}))
+        self.assertEqual(self.read()['windows'], settings)
+
     def test_invalid_preview(self):
         for invalid in ['{', '[]', '{"bar":null}', '{"bar":{"vertical":1}}', '{"bar":{"inkEdge":"diagonal"}}',
                         '{"ink":{"version":2}}', '{"bar":{"workspaces":{"shown":0}}}',

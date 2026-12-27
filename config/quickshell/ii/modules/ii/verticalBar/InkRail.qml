@@ -99,6 +99,7 @@ Item {
         property bool hoverOpen: false
         readonly property bool expanded: pinned || hoverOpen || devices.visible
         Behavior on height { NumberAnimation { duration: Effects.duration(Motion.glide); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.expressiveCurve } }
+        Behavior on width { NumberAnimation { duration: Effects.duration(Motion.glide); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.expressiveCurve } }
         HoverHandler {
             id: overPill
             onHoveredChanged: {

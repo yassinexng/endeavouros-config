@@ -1,7 +1,8 @@
 #!/bin/sh
 # Resolve a sound once; use native clients before falling back to ffplay.
 set -eu
-case "$1$2" in */*) exit 1 ;; esac
+case "${1:-}" in ""|.|..|*/*) exit 1 ;; esac
+case "${2:-}" in ""|.|..|*/*) exit 1 ;; esac
 for theme in "$1" freedesktop; do
     for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" /usr/local/share /usr/share; do
         for ext in oga ogg wav; do

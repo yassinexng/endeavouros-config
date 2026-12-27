@@ -9,6 +9,7 @@ import Quickshell.Services.Pipewire
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 
 RailPanel {
@@ -234,15 +235,35 @@ RailPanel {
                 spacing: 10
                 RowLayout {
                     Layout.fillWidth: true
-                    Caption {
+                    spacing: 8
+                    StyledText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: Translation.tr("Volume & Sound")
-                        font.pixelSize: Typo.header.pixelSize; font.weight: Font.DemiBold
+                        font.family: Typo.header.fontFamily
+                        font.pixelSize: Typo.header.pixelSize
+                        font.weight: Typo.header.weight
+                        color: HudTokens.colTextHigh
+                        elide: Text.ElideRight
                     }
                     Chip {
-                        text: root.styleName + (root.stylesOpen ? ' ▴' : ' ▾')
+                        text: root.styleName
                         Accessible.name: 'Change slider style'
                         onClicked: root.stylesOpen = !root.stylesOpen
+                        contentItem: RowLayout {
+                            anchors.centerIn: parent
+                            spacing: 4
+                            StyledText {
+                                text: root.styleName
+                                font.pixelSize: Typo.label.pixelSize
+                                color: HudTokens.colText
+                            }
+                            MaterialSymbol {
+                                text: root.stylesOpen ? "expand_less" : "expand_more"
+                                iconSize: 14
+                                color: HudTokens.colNeutral
+                            }
+                        }
                     }
                     Chip {
                         text: Translation.tr("Mixer")
@@ -251,7 +272,23 @@ RailPanel {
                             root.hide()
                         }
                     }
-                    Chip { text: "×"; Accessible.name: Translation.tr("Close"); onClicked: root.hide() }
+                    RippleButton {
+                        id: volumeCloseButton
+                        implicitWidth: 28
+                        implicitHeight: 28
+                        buttonRadius: HudTokens.radiusLarge
+                        colBackground: "transparent"
+                        colBackgroundHover: ColorUtils.applyAlpha(HudTokens.colPink, HudTokens.alpha18)
+                        colRipple: ColorUtils.applyAlpha(HudTokens.colPink, HudTokens.alpha25)
+                        Accessible.name: Translation.tr("Close")
+                        contentItem: MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "close"
+                            iconSize: 16
+                            color: volumeCloseButton.hovered ? HudTokens.colPink : HudTokens.colMuted
+                        }
+                        onClicked: root.hide()
+                    }
                 }
                 RowLayout {
                     visible: root.stylesOpen

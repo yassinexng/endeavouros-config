@@ -1,0 +1,93 @@
+/* Require an explicit WhatsApp dark theme, irrespective of the OS setting. */
+@scope (html:is(.dark, .__fb-dark-mode, [data-theme="dark"], :has(> body:is(.dark, .__fb-dark-mode, [data-theme="dark"]))):not(.light, [data-theme="light"], :has(> body:is(.light, [data-theme="light"])))) {
+  :scope[data-wa-look], :scope[data-wa-look] :is(body, #app) {
+    --ink-main: #101423;
+    --ink-side: #0a0e1a;
+    --ink-panel: #0d1222;
+    --ink-card: #141a30;
+    --ink-raised: #18203c;
+    --ink-hover: #1c2442;
+    --ink-active: #202945;
+    --ink-text: #f0f1ff;
+    --ink-muted: #a8b0d8;
+    --ink-accent: #c6c6ed;
+
+    --app-background: var(--ink-main) !important;
+    --app-background-stripe: var(--ink-main) !important;
+    --background-default: var(--ink-side) !important;
+    --background-default-hover: var(--ink-hover) !important;
+    --background-default-active: var(--ink-active) !important;
+    --background-lighter: var(--ink-card) !important;
+    --background-lighter-hover: var(--ink-hover) !important;
+    --background-lighter-active: var(--ink-active) !important;
+    --background-lightest: var(--ink-raised) !important;
+    --conversation-panel-background: var(--ink-main) !important;
+    --panel-background: var(--ink-side) !important;
+    --panel-header-background: var(--ink-panel) !important;
+    --conversation-header-background: var(--ink-panel) !important;
+    --rich-text-panel-background: var(--ink-panel) !important;
+    --compose-input-background: var(--ink-card) !important;
+    --search-container-background: var(--ink-side) !important;
+    --search-input-background: var(--ink-card) !important;
+    --dropdown-background: var(--ink-raised) !important;
+    --dropdown-background-hover: var(--ink-active) !important;
+    --incoming-background: var(--ink-card) !important;
+    --incoming-background-deeper: var(--ink-panel) !important;
+    --incoming-background-rgb: 20, 26, 48 !important;
+    --outgoing-background: var(--ink-active) !important;
+    --outgoing-background-deeper: var(--ink-raised) !important;
+    --outgoing-background-rgb: 32, 41, 69 !important;
+
+    --primary: var(--ink-text) !important;
+    --primary-strong: var(--ink-text) !important;
+    --message-primary: var(--ink-text) !important;
+    --compose-primary: var(--ink-text) !important;
+    --secondary: var(--ink-muted) !important;
+    --secondary-stronger: var(--ink-muted) !important;
+    --secondary-lighter: var(--ink-muted) !important;
+    --message-secondary: var(--ink-muted) !important;
+    --icon: var(--ink-muted) !important;
+    --icon-ack: var(--ink-accent) !important;
+    --checkmark-default: #8f9ac0 !important;
+    --checkmark-read: var(--ink-accent) !important;
+    --unread-marker-background: var(--ink-accent) !important;
+    --unread-marker-text: var(--ink-side) !important;
+    --badge-background: var(--ink-accent) !important;
+    --badge-text: var(--ink-side) !important;
+    --button-primary-background: var(--ink-accent) !important;
+    --button-primary-background-hover: #d6d6f7 !important;
+    --button-primary: var(--ink-side) !important;
+    --link: var(--ink-accent) !important;
+    --WDS-background-default: var(--ink-main) !important;
+    --WDS-background-lower: var(--ink-side) !important;
+    --WDS-background-elevated: var(--ink-raised) !important;
+    --WDS-background-action: var(--ink-accent) !important;
+    --WDS-content-on-action: var(--ink-side) !important;
+    --WDS-content-default: var(--ink-text) !important;
+    --WDS-content-deemphasized: var(--ink-muted) !important;
+    --WDS-content-brand: var(--ink-accent) !important;
+  }
+
+  :scope[data-wa-look] :is([role="dialog"], [role="menu"], #main footer [role="textbox"]) {
+    border-radius: 13px !important;
+  }
+  :scope[data-wa-look] :is(header, footer, [role="menu"]) :is(button, [role="button"], [role="menuitem"]) {
+    border-radius: 7px !important;
+  }
+  :scope[data-wa-look] :focus-visible {
+    outline: 2px solid var(--ink-accent) !important;
+    outline-offset: 2px !important;
+  }
+
+  /* Target chrome and decoration, not activity indicators or virtualized rows. */
+  :scope[data-wa-reduced] :is(header, footer, [role="dialog"], [role="menu"], [role="tooltip"], [data-animate-modal-popup], [data-animate-dropdown]) {
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+  :scope[data-wa-reduced] :is(button, [role="button"], [role="menu"], [role="menuitem"], [role="dialog"], [role="tooltip"], [data-animate-modal-popup], [data-animate-dropdown]) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}

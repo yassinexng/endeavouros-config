@@ -1,0 +1,202 @@
+/* user.css - calm navy-ink layer (Inkit tokens) over ShadeX. Pure CSS. */
+
+/* Tokens: navy surfaces, lavender accent, readable secondary text.
+   Subtext #a8b0d8 is >=7:1 on every surface below; accent carries dark text. */
+:root {
+  --spice-main: #101423;
+  --spice-main-elevated: #18203c;
+  --spice-sidebar: #0a0e1a;
+  --spice-player: #0d1222;
+  --spice-card: #141a30;
+  --spice-highlight: #1c2442;
+  --spice-highlight-elevated: #202945;
+  --spice-tab-active: #1c2442;
+  --spice-text: #f0f1ff;
+  --spice-subtext: #a8b0d8;
+  --spice-button: #c6c6ed;
+  --spice-button-active: #d6d6f7;
+  --spice-button-disabled: #5a648c;
+  --spice-selected-row: #c6c6ed;
+  --spice-misc: #8f9ac0;
+  --spice-shadow: #05070f;
+  --spice-rgb-main: 16, 20, 35;
+  --spice-rgb-sidebar: 10, 14, 26;
+  --spice-rgb-player: 13, 18, 34;
+  --spice-rgb-card: 20, 26, 48;
+  --spice-rgb-highlight: 28, 36, 66;
+  --spice-rgb-text: 240, 241, 255;
+  --spice-rgb-subtext: 168, 176, 216;
+  --spice-rgb-button: 198, 198, 237;
+  --encore-body-font-stack: Inter, system-ui, sans-serif;
+}
+body {
+  font-family: Inter, system-ui, sans-serif;
+  color: var(--spice-text);
+}
+
+/* Surfaces: flat navy, one radius step per level. */
+.Root__nav-bar {
+  background-color: var(--spice-sidebar);
+  border-radius: 13px;
+}
+.Root__main-view {
+  background-color: var(--spice-main);
+  border-radius: 13px;
+}
+.Root__right-sidebar {
+  background-color: var(--spice-sidebar);
+  border-radius: 13px;
+}
+.Root__now-playing-bar {
+  background-color: var(--spice-player);
+  border-top: 1px solid rgba(198, 198, 237, 0.16);
+}
+.main-view-container {
+  background-color: var(--spice-main);
+}
+.main-topBar-background {
+  background-color: rgba(16, 20, 35, 0.9);
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+/* Decoration only: gradient/noise overlays and the big header shadow. */
+.main-entityHeader-overlay,
+.main-actionBarBackground-background {
+  display: none;
+}
+.main-entityHeader-shadow,
+.cover-art {
+  box-shadow: none;
+}
+
+/* Text hierarchy: subtext stays >=4.5:1 on all navy surfaces. */
+.main-entityHeader-title,
+.main-trackList-rowMainContentTitle {
+  color: var(--spice-text);
+}
+.main-entityHeader-subtitle,
+.main-entityHeader-metaDataTextSubdued,
+.main-trackList-rowMainContentSubTitle {
+  color: var(--spice-subtext);
+}
+
+/* Cards and artwork: 13px cards, 7px images, quiet hover. */
+.main-card-card {
+  background-color: var(--spice-card);
+  border-radius: 13px;
+  box-shadow: none;
+  transition: background-color 150ms ease;
+}
+.main-card-card:hover {
+  background-color: var(--spice-highlight);
+}
+.main-card-imageContainer .cover-art-image,
+.cover-art {
+  border-radius: 7px;
+}
+.main-entityHeader-image {
+  border-radius: 13px;
+}
+
+/* Library and track rows: compact, 7px radius, quiet hover. */
+.main-yourLibraryX-listItem {
+  border-radius: 7px;
+  color: var(--spice-subtext);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.main-yourLibraryX-listItem:hover {
+  background-color: var(--spice-card);
+  color: var(--spice-text);
+}
+.main-trackList-trackListRow {
+  border-radius: 7px;
+  transition: background-color 150ms ease;
+}
+.main-trackList-trackListRow:hover {
+  background-color: var(--spice-card);
+}
+.main-navBar-mainNav {
+  gap: 8px;
+}
+.main-yourLibraryX-entryPoints {
+  background-color: var(--spice-sidebar);
+  border-radius: 13px;
+}
+
+/* Search: flat field on card surface, lavender-free (accent stays for play). */
+.main-globalNav-searchInputContainer {
+  background-color: var(--spice-card);
+  border-radius: 7px;
+  transition: none;
+}
+.x-searchInput-searchInputInput {
+  color: var(--spice-text);
+}
+.x-searchInput-searchInputInput::placeholder {
+  color: var(--spice-subtext);
+  opacity: 1;
+}
+
+/* Player bar: tidy gaps, subdued controls, lavender only for play/fill. */
+.main-nowPlayingBar-container {
+  gap: 12px;
+}
+.player-controls__buttons {
+  gap: 16px;
+}
+.main-nowPlayingBar-nowPlayingBar button {
+  color: var(--spice-subtext);
+  transition: color 150ms ease, opacity 150ms ease;
+}
+.main-nowPlayingBar-nowPlayingBar button:hover {
+  color: var(--spice-text);
+}
+.main-playButton-PlayButton,
+.e-10451-button--primary {
+  background-color: var(--spice-button);
+  color: #141830;
+}
+.main-playButton-PlayButton:hover,
+.e-10451-button--primary:hover {
+  background-color: var(--spice-button-active);
+}
+.volume-bar .x-progressBar-fillColor {
+  background-color: var(--spice-button);
+}
+
+/* Progress bar: kept verbatim from current-user.css (ShadeX black player). */
+.playback-progressbar .progress-bar .x-progressBar-progressBarBg {
+  background-color: rgb(255 255 255 / 30%) !important;
+}
+.playback-progressbar .progress-bar .x-progressBar-fillColor,
+.playback-progressbar .progress-bar .progress-bar__slider {
+  background: #fff !important;
+}
+.playback-progressbar-isInteractive .progress-bar .progress-bar__slider {
+  display: flex !important;
+}
+
+/* Keyboard focus: one visible lavender ring everywhere. */
+:focus-visible {
+  outline: 2px solid #c6c6ed;
+  outline-offset: 2px;
+}
+
+/* Narrow windows (down to 800px): shrink sidebar, let player compress. */
+@media (max-width: 900px) {
+  :root {
+    --left-sidebar-width: 200;
+  }
+  .main-nowPlayingBar-container {
+    min-width: 0;
+  }
+  .main-nowPlayingBar-left,
+  .main-nowPlayingBar-right {
+    min-width: 0;
+  }
+  .Root__nav-bar,
+  .Root__main-view,
+  .Root__right-sidebar {
+    border-radius: 7px;
+  }
+}

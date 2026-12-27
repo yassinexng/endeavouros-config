@@ -88,7 +88,7 @@ Item {
         scale: desk.factor; transformOrigin: Item.TopLeft
         Row {
             spacing: 11
-            MaterialSymbol { text: desk.now.getHours() >= 17 ? "light_mode" : "dark_mode"; iconSize: 18; anchors.verticalCenter: parent.verticalCenter; color: desk.accent }
+            MaterialSymbol { text: desk.now.getHours() >= 6 && desk.now.getHours() < 18 ? "light_mode" : "dark_mode"; iconSize: 18; anchors.verticalCenter: parent.verticalCenter; color: desk.accent }
             LabelText { text: DateTime.english.toString(desk.now,"dddd · dd MMMM yyyy").toUpperCase(); font.pixelSize: 13; font.weight: Font.DemiBold; font.letterSpacing: 2.1 }
         }
         LabelText {
@@ -469,7 +469,7 @@ Item {
     }
     InkTelemetry {
         id: monitor
-        visible: !GlobalStates.conceal && GlobalStates.scene !== 'Gaming'
+        visible: !GlobalStates.gamelayerActive
         x: desk.dock.dx < 0 ? desk.dock.x + 48 * desk.factor : desk.dock.x + desk.dock.width - (width + 48) * desk.factor
         y: parent.height - (50 * desk.factor + (desk.dock.dy < 0 ? desk.dock.zone : 0) + height * desk.factor)
         scale: desk.factor; transformOrigin: desk.dock.dx < 0 ? Item.BottomLeft : Item.BottomRight

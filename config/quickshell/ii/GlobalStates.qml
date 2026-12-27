@@ -56,8 +56,8 @@ Singleton {
     readonly property bool conceal: capturing || screenLocked || scene === 'Presentation'
     readonly property bool quietScene: conceal || ['Focus','Gaming'].includes(scene)
     readonly property bool economize: powerSaver || ['Battery','Gaming','Presentation'].includes(scene)
-    readonly property bool suspendSampling: fullscreen || screenLocked || scene === 'Gaming'
-    readonly property int probeInterval: economize ? 5000 : 1500
+    readonly property bool suspendSampling: fullscreen || screenLocked || gamelayerActive
+    readonly property int probeInterval: economize ? 6000 : 3000
     IpcHandler {
         target: 'inkScene'
         function status(): string {
@@ -158,47 +158,98 @@ Singleton {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            capsLockProc.running = true;
-            recordingProc.running = true;
-            gamelayerProc.running = true;
+            root.readCapsLock();
+            if (!activityProbe.running) activityProbe.running = true;
         }
     }
 
+    property var ledPaths: null
+    function readCapsLock() {
+        if (ledPaths === null) ledDiscovery.running = true;
+        else if (!ledPaths.length) capsLockProc.running = true;
+        else for (let i = 0; i < leds.count; ++i) (leds.objectAt(i) as FileView).reload();
+    }
+    function updateCapsLock() {
+        let on = false;
+        for (let i = 0; i < leds.count; ++i) {
+            const led = leds.objectAt(i) as FileView;
+            if (!led.loaded) return;
+            on = on || Number(led.text()) > 0;
+        }
+        if (leds.count) capsLock = on;
+    }
+    Timer { id: capsDelay; interval: 60; onTriggered: root.readCapsLock() }
+    Process {
+        id: ledDiscovery
+        command: ["sh", "-c", "for f in /sys/class/leds/*::capslock/brightness; do [ -r \"$f\" ] && printf '%s\\n' \"$f\"; done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const paths = this.text.trim().split("\n").filter(Boolean);
+                if (JSON.stringify(paths) !== JSON.stringify(root.ledPaths)) root.ledPaths = paths;
+                if (!paths.length) capsLockProc.running = true;
+            }
+        }
+    }
+    Instantiator {
+        id: leds
+        model: root.ledPaths ?? []
+        delegate: FileView {
+            required property string modelData
+            path: modelData
+            printErrors: false
+            onLoaded: Qt.callLater(root.updateCapsLock)
+            onLoadFailed: ledDiscovery.running = true
+        }
+    }
     Process {
         id: capsLockProc
-        command: ["bash", "-c", "hyprctl devices -j | jq -r '[.keyboards[] | select(.main == true) | .capsLock] | first // false'"]
-        stdout: SplitParser {
-            onRead: data => {
-                root.capsLock = data.trim() === "true";
+        command: ["hyprctl", "devices", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const keyboard = JSON.parse(this.text).keyboards.find(k => k.main);
+                    if (!leds.count) root.capsLock = !!keyboard?.capsLock;
+                } catch (e) { console.warn("[CapsLock] devices:", e); }
             }
         }
     }
 
+    // pgrep -a loses comm. Keep the exact name and read argv only for Python candidates.
+    FileView { id: argv; preload: false; blockAllReads: true; printErrors: false }
     Process {
-        id: recordingProc
-        command: ["pgrep", "-x", "wf-recorder"]
-        onExited: (exitCode, exitStatus) => {
-            root.recording = exitCode === 0;
+        id: activityProbe
+        command: ["pgrep", "-lx", "wf-recorder|python[0-9.]*|gamelayer[.]py"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const state = ScenePolicy.activity(this.text, pid => {
+                    argv.path = `/proc/${pid}/cmdline`;
+                    const args = argv.text();
+                    argv.path = "";
+                    return args;
+                });
+                root.recording = state.recording;
+                root.gamelayerActive = state.game;
+            }
         }
     }
 
-    Process {
-        id: gamelayerProc
-        command: ["pgrep", "-f", "gamelayer.py"]
-        onExited: (exitCode, exitStatus) => {
-            root.gamelayerActive = exitCode === 0;
-        }
-    }
-
-    GlobalShortcut {
-        name: "workspaceNumber"
-        description: "Hold to show workspace numbers, release to show icons"
-
-        onPressed: {
-            root.superDown = true
-        }
-        onReleased: {
-            root.superDown = false
+    Instantiator {
+        model: [
+            {name: "workspaceNumber", description: "Hold to show workspace numbers, release to show icons"},
+            {name: "inkCapsLock", description: "Refresh the Caps Lock indicator"}
+        ]
+        delegate: Scope {
+            id: binding
+            required property var modelData
+            GlobalShortcut {
+                name: binding.modelData.name
+                description: binding.modelData.description
+                onPressed: {
+                    if (binding.modelData.name === "workspaceNumber") root.superDown = true;
+                    else if (binding.modelData.name === "inkCapsLock") capsDelay.restart();
+                }
+                onReleased: if (binding.modelData.name === "workspaceNumber") root.superDown = false
+            }
         }
     }
 }

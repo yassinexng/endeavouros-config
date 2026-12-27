@@ -75,10 +75,9 @@ RailPanel {
     Item {
         id: popupContent
         width: 340
-        implicitHeight: mainContainer.implicitHeight
-        height: implicitHeight
         anchors.right: parent.right
         anchors.top: parent.top
+        anchors.bottom: parent.bottom
 
         scale: root.visible ? 1.0 : 0.97
         opacity: root.visible ? 1.0 : 0.0
@@ -93,9 +92,8 @@ RailPanel {
 
         Rectangle {
             id: mainContainer
-            width: parent.width
+            anchors.fill: parent
             implicitHeight: contentCol.implicitHeight + 24
-            height: implicitHeight
             radius: HudTokens.radiusLarge
             color: ColorUtils.applyAlpha(HudTokens.colBackground, HudTokens.alpha88)
             border.width: 1
@@ -145,8 +143,10 @@ RailPanel {
                     font.family: Typo.header.fontFamily
                     font.pixelSize: Typo.header.pixelSize
                     font.weight: Typo.header.weight
-                    color: HudTokens.colText
+                    color: HudTokens.colTextHigh
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
                 }
 
                 RippleButton {
@@ -272,7 +272,7 @@ RailPanel {
                                 if (Battery.isPluggedNotCharging) return HudTokens.colBlue;
                                 return HudTokens.colViolet;
                             }
-                            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutQuad } }
+                            Behavior on width { NumberAnimation { duration: Effects.duration(300); easing.type: Easing.OutQuad } }
 
                             Rectangle {
                                 visible: Effects.shimmer
@@ -293,12 +293,12 @@ RailPanel {
                                     }
                                     // Keep the same sweep speed and period. Rest while clipped.
                                     readonly property real finishX: Math.min(battTrack.width + 30, parent.width + 6)
-                                    readonly property int sweepMs: Math.round(6000 * (finishX + 30) / (battTrack.width + 60))
+                                    readonly property int sweepMs: Math.min(6000, Math.max(0, Math.round(6000 * (finishX + 30) / (battTrack.width + 60))))
                                     SequentialAnimation on x {
                                         running: root.visible && Effects.shimmer && !Effects.animationsDisabled
                                         loops: Animation.Infinite
                                         NumberAnimation { from: -30; to: battSweep.finishX; duration: battSweep.sweepMs }
-                                        PauseAnimation { duration: 6000 - battSweep.sweepMs }
+                                        PauseAnimation { duration: Math.max(0, 6000 - battSweep.sweepMs) }
                                     }
                                 }
                             }
@@ -334,11 +334,12 @@ RailPanel {
                                 arr.push(Battery.percentage);
                                 if (arr.length > 20) arr.shift();
                                 battSparkline.samples = arr;
-                                sparklinePolyline.rebuild();
+                                if (root.visible) sparklinePolyline.rebuild();
                             }
                         }
 
                         Shape {
+                            visible: root.visible
                             id: sparklineShape
                             anchors.fill: parent
 
@@ -467,7 +468,7 @@ RailPanel {
                     RippleButton {
                         id: powerSaverBtn
                         Layout.fillWidth: true
-                        implicitHeight: 44
+                        implicitHeight: 52
                         buttonRadius: HudTokens.radiusSmall
                         readonly property bool isActive: PowerProfiles.profile === PowerProfile.PowerSaver
                         colBackground: isActive ? ColorUtils.applyAlpha(HudTokens.colCyan, HudTokens.alpha18) : HudTokens.surfaceStep2
@@ -517,7 +518,7 @@ RailPanel {
                     RippleButton {
                         id: balancedBtn
                         Layout.fillWidth: true
-                        implicitHeight: 44
+                        implicitHeight: 52
                         buttonRadius: HudTokens.radiusSmall
                         readonly property bool isActive: PowerProfiles.profile === PowerProfile.Balanced
                         colBackground: isActive ? ColorUtils.applyAlpha(HudTokens.colCyan, HudTokens.alpha18) : HudTokens.surfaceStep2
@@ -568,7 +569,7 @@ RailPanel {
                         id: perfBtn
                         visible: PowerProfiles.hasPerformanceProfile
                         Layout.fillWidth: true
-                        implicitHeight: 44
+                        implicitHeight: 52
                         buttonRadius: HudTokens.radiusSmall
                         readonly property bool isActive: PowerProfiles.profile === PowerProfile.Performance
                         colBackground: isActive ? ColorUtils.applyAlpha(HudTokens.colCyan, HudTokens.alpha18) : HudTokens.surfaceStep2

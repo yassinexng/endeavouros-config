@@ -72,7 +72,7 @@ AndroidQuickToggleButton {
                                 text: segBtn.modelData.name
                                 font.pixelSize: Typo.caption.pixelSize
                                 font.weight: segBtn.isActive ? Font.Medium : Font.Normal
-                                color: segBtn.isActive ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                                color: segBtn.isActive ? HudTokens.colText : HudTokens.colNeutral
                             }
                         }
                     }

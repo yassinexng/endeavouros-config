@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 // Notification center and history popup
 import QtQuick
 import QtQuick.Layouts
@@ -46,7 +47,8 @@ RailPanel {
     naturalHeight: Math.max(200, mainContainer.implicitHeight)
     WlrLayershell.namespace: "quickshell:notificationPopup"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: Notifications.composer?.replyWindow === root ? WlrKeyboardFocus.Exclusive
+        : visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
 
@@ -55,6 +57,7 @@ RailPanel {
             GlobalFocusGrab.addDismissable(root);
             Notifications.markAllRead();
         } else {
+            if (Notifications.composer?.replyWindow === root) Notifications.composer.finish(false);
             GlobalFocusGrab.removeDismissable(root);
         }
     }
@@ -66,14 +69,10 @@ RailPanel {
         }
     }
 
-    Item {
-        anchors.fill: parent
-        focus: root.visible
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape) {
-                root.hide();
-            }
-        }
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.visible && !Notifications.composer
+        onActivated: root.hide()
     }
 
     IpcHandler {
@@ -190,6 +189,8 @@ RailPanel {
 
                 RippleButton {
                     id: dndBtn
+                    Accessible.name: Notifications.silent ? Translation.tr('Enable notifications') : Translation.tr('Silence notifications')
+                    StyledToolTip { text: dndBtn.Accessible.name }
                     implicitWidth: 32
                     implicitHeight: 32
                     buttonRadius: HudTokens.radiusSmall
@@ -217,6 +218,9 @@ RailPanel {
                 }
 
                 RippleButton {
+                    id: clearButton
+                    Accessible.name: Translation.tr('Clear all notifications')
+                    StyledToolTip { text: clearButton.Accessible.name }
                     enabled: !Notifications.privateView && Notifications.list.length > 0
                     opacity: Notifications.list.length > 0 ? 1 : 0.4
                     implicitWidth: 32
@@ -354,6 +358,12 @@ RailPanel {
                                 delegate: Rectangle {
                                     id: notifCard
                                     required property var modelData
+                                    HoverHandler { id: cardHover }
+                                    TapHandler {
+                                        acceptedButtons: Qt.MiddleButton
+                                        enabled: !notifCard.modelData.held
+                                        onTapped: Notifications.discardNotification(notifCard.modelData.notificationId)
+                                    }
                                     Layout.fillWidth: true
                                     implicitHeight: cardLayout.implicitHeight + 16
                                     radius: HudTokens.radiusMedium
@@ -451,6 +461,7 @@ RailPanel {
 
                                         StyledText {
                                             visible: (notifCard.modelData.summary || "").length > 0
+                                            TapHandler { enabled: cardReply.canWrite && !cardReply.editing; onTapped: cardReply.begin() }
                                             Layout.fillWidth: true
                                             text: notifCard.modelData.summary || ""
                                             font.family: Typo.value.fontFamily
@@ -464,6 +475,7 @@ RailPanel {
 
                                         StyledText {
                                             visible: (notifCard.modelData.body || "").length > 0
+                                            TapHandler { enabled: cardReply.canWrite && !cardReply.editing; onTapped: cardReply.begin() }
                                             Layout.fillWidth: true
                                             text: notifCard.modelData.body || ""
                                             font.family: Typo.label.fontFamily
@@ -474,7 +486,7 @@ RailPanel {
                                             elide: Text.ElideRight
                                         }
 
-                                        MessageReply { entry: notifCard.modelData }
+                                        MessageReply { id: cardReply; entry: notifCard.modelData; cardHovered: cardHover.hovered }
                                         RowLayout {
                                             visible: (notifCard.modelData.actions ?? []).length > 0
                                             Layout.fillWidth: true

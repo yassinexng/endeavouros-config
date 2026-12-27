@@ -737,6 +737,14 @@ Singleton {
             property JsonObject windows: JsonObject {
                 property bool showTitlebar: true // Client-side decoration for shell apps
                 property bool centerTitle: true
+                property int borderWidth: 1
+                property int rounding: HudTokens.radiusWindow
+                property int gapsIn: HudTokens.gapsIn
+                property int gapsOut: HudTokens.gapsOut
+                property int resizeStep: 10
+                property int borderGrab: 8
+                property string animationSpeed: "normal"
+                property bool followMusic: true
             }
 
             property JsonObject hacks: JsonObject {

@@ -38,6 +38,9 @@ def adapter_fields():
 
 FIELDS = adapter_fields()
 BOUNDS = {'bar.workspaces.shown': (1, 100), 'bar.cornerStyle': (0, 2),
+          'windows.borderWidth': (0, 4), 'windows.rounding': (0, 24),
+          'windows.gapsIn': (0, 32), 'windows.gapsOut': (0, 64),
+          'windows.resizeStep': (2, 100), 'windows.borderGrab': (0, 24),
           'appearance.fakeScreenRounding': (0, 2), 'overview.rows': (1, 100),
           'overview.columns': (1, 100), 'overview.scale': (0.01, 1),
           'ink.performance.maxFps': (1, 240), 'policies.ai': (0, 2), 'policies.weeb': (0, 2),
@@ -90,6 +93,8 @@ def project(data, fields):
                 require(0 <= value <= 1)
             if path == 'panelFamily':
                 require(value in ('ii', 'waffle'))
+            if path == 'windows.animationSpeed':
+                require(value in ('calm', 'normal', 'fast'))
             if path == 'bar.inkEdge':
                 require(value in ('left', 'right', 'top', 'bottom'))
             if path.startswith('bar.controls.'):

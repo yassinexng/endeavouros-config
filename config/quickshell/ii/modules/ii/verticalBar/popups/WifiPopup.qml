@@ -221,7 +221,7 @@ RailPanel {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: Network.protonActive ? 52 : 40
+                implicitHeight: protonCol.implicitHeight + 16
                 radius: HudTokens.radiusSmall
                 color: ColorUtils.applyAlpha(HudTokens.surfaceStep2, HudTokens.alpha40)
                 border.width: 1
@@ -231,6 +231,7 @@ RailPanel {
                 }
 
                 ColumnLayout {
+                    id: protonCol
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
@@ -254,6 +255,8 @@ RailPanel {
                             font.weight: Font.Bold
                             color: HudTokens.colText
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
                         }
 
                         Rectangle {
@@ -291,7 +294,7 @@ RailPanel {
                                     iconSize: 13
                                     color: Network.protonActive ? HudTokens.colCyan : (vpnToggleMouse.containsMouse ? HudTokens.colText : HudTokens.colMuted)
                                     RotationAnimation on rotation {
-                                        running: root.visible && Network.protonBusy
+                                        running: root.visible && Network.protonBusy && !Effects.animationsDisabled
                                         loops: Animation.Infinite
                                         from: 0
                                         to: 360
@@ -333,12 +336,16 @@ RailPanel {
                             font.features: { "tnum": 1 }
                             color: HudTokens.colDim
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
                         }
 
                         StyledText {
                             text: "KillSwitch Active"
                             font.pixelSize: Typo.label.pixelSize
                             color: HudTokens.colCyan
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
                         }
                     }
                 }
@@ -357,7 +364,7 @@ RailPanel {
                     height: progressTrack.height
                     color: HudTokens.colCyan
                     SequentialAnimation on x {
-                        running: root.visible && Network.wifiScanning
+                        running: root.visible && Network.wifiScanning && !Effects.animationsDisabled
                         loops: Animation.Infinite
                         NumberAnimation { from: -progressTrack.width * 0.4; to: progressTrack.width; duration: 1000 }
                     }
@@ -506,20 +513,26 @@ RailPanel {
 
                         StyledText {
                             visible: Network.currentIp.length > 0
-                            text: `IP: ${Network.currentIp}`
+                            text: Network.currentIp
                             font.family: Typo.mono.fontFamily
                             font.pixelSize: Typo.label.pixelSize
                             font.features: Typo.mono.features
                             color: HudTokens.colNeutral
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
                         }
 
                         StyledText {
                             visible: Network.currentRate.length > 0
-                            text: `Rate: ${Network.currentRate}`
+                            text: Network.currentRate
                             font.family: Typo.mono.fontFamily
                             font.pixelSize: Typo.label.pixelSize
                             font.features: Typo.mono.features
                             color: HudTokens.colNeutral
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
                         }
 
                         StyledText {
@@ -528,6 +541,8 @@ RailPanel {
                             font.pixelSize: Typo.label.pixelSize
                             font.features: Typo.mono.features
                             color: HudTokens.colNeutral
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
                         }
                     }
 
@@ -550,7 +565,9 @@ RailPanel {
                                 border.color: ColorUtils.applyAlpha(HudTokens.colCyan, HudTokens.alpha40)
 
                                 RowLayout {
-                                    anchors.centerIn: parent
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 4
+                                    anchors.rightMargin: 4
                                     spacing: 4
                                     MaterialSymbol {
                                         text: "refresh"
@@ -559,6 +576,10 @@ RailPanel {
                                     }
                                     StyledText {
                                         text: Translation.tr("Reconnect")
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignHCenter
                                         font.family: Typo.label.fontFamily
                                         font.pixelSize: Typo.label.pixelSize
                                         font.weight: Font.DemiBold
@@ -583,7 +604,9 @@ RailPanel {
                                 border.color: ColorUtils.applyAlpha(HudTokens.colPink, HudTokens.alpha40)
 
                                 RowLayout {
-                                    anchors.centerIn: parent
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 4
+                                    anchors.rightMargin: 4
                                     spacing: 4
                                     MaterialSymbol {
                                         text: "link_off"
@@ -592,6 +615,10 @@ RailPanel {
                                     }
                                     StyledText {
                                         text: Translation.tr("Disconnect")
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignHCenter
                                         font.family: Typo.label.fontFamily
                                         font.pixelSize: Typo.label.pixelSize
                                         font.weight: Font.DemiBold
@@ -620,7 +647,9 @@ RailPanel {
                                 border.color: ColorUtils.applyAlpha(HudTokens.colMuted, HudTokens.alpha25)
 
                                 RowLayout {
-                                    anchors.centerIn: parent
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 4
+                                    anchors.rightMargin: 4
                                     spacing: 4
                                     MaterialSymbol {
                                         text: "delete"
@@ -629,6 +658,10 @@ RailPanel {
                                     }
                                     StyledText {
                                         text: Translation.tr("Forget")
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignHCenter
                                         font.family: Typo.label.fontFamily
                                         font.pixelSize: Typo.label.pixelSize
                                         color: HudTokens.colNeutral
@@ -672,7 +705,7 @@ RailPanel {
                     readonly property bool isConnecting: Network.wifiConnecting && (Network.connectingSsid === (delegateItem.modelData?.ssid ?? "") || Network.wifiConnectTarget?.ssid === (delegateItem.modelData?.ssid ?? ""))
 
                     width: netList.width
-                    implicitHeight: isPasswordOpen ? (isWrongPass ? 96 : 76) : 38
+                    implicitHeight: isPasswordOpen ? delegateCol.implicitHeight + 12 : 38
                     Behavior on implicitHeight { NumberAnimation { duration: Effects.duration(75); easing.type: Easing.OutQuart } }
 
                     radius: HudTokens.radiusSmall
@@ -698,6 +731,7 @@ RailPanel {
                     }
 
                     ColumnLayout {
+                        id: delegateCol
                         anchors.fill: parent
                         anchors.margins: 6
                         spacing: 4
@@ -783,13 +817,14 @@ RailPanel {
 
                                 Rectangle {
                                     visible: delegateItem.isSaved && !delegateItem.isConnecting
-                                    implicitWidth: 42
+                                    implicitWidth: savedLabel.implicitWidth + 16
                                     implicitHeight: 18
                                     radius: HudTokens.radiusTiny
                                     color: ColorUtils.applyAlpha(HudTokens.colCyan, HudTokens.alpha12)
                                     border.width: 1
                                     border.color: ColorUtils.applyAlpha(HudTokens.colCyan, HudTokens.alpha25)
                                     StyledText {
+                                        id: savedLabel
                                         anchors.centerIn: parent
                                         text: Translation.tr("Saved")
                                         font.family: Typo.caption.fontFamily
@@ -801,7 +836,7 @@ RailPanel {
 
                                 MouseArea {
                                     visible: delegateItem.isSaved && !delegateItem.isConnecting && itemArea.containsMouse
-                                    implicitWidth: 56
+                                    implicitWidth: connectLabel.implicitWidth + 20
                                     implicitHeight: 20
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
@@ -816,6 +851,7 @@ RailPanel {
                                         border.width: 1
                                         border.color: HudTokens.colCyan
                                         StyledText {
+                                            id: connectLabel
                                             anchors.centerIn: parent
                                             text: Translation.tr("Connect")
                                             font.family: Typo.caption.fontFamily
@@ -877,11 +913,14 @@ RailPanel {
                             StyledText {
                                 visible: passCol.visible && (Network.lastConnectionError.length > 0)
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: Translation.tr("⚠️ Connection failed. Check password.")
                                 font.family: Typo.label.fontFamily
                                 font.pixelSize: Typo.label.pixelSize
                                 font.weight: Font.DemiBold
                                 color: HudTokens.colPink
+                                wrapMode: Text.Wrap
+                                elide: Text.ElideRight
                             }
 
                             RowLayout {
@@ -939,8 +978,8 @@ RailPanel {
                                 }
 
                                 MouseArea {
-                                    width: 56
-                                    height: 28
+                                    implicitWidth: joinLabel.implicitWidth + 24
+                                    implicitHeight: 28
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
@@ -954,6 +993,7 @@ RailPanel {
                                         radius: HudTokens.radiusSmall
                                         color: parent.containsMouse ? HudTokens.colCyan : HudTokens.colCyan
                                         StyledText {
+                                            id: joinLabel
                                             anchors.centerIn: parent
                                             text: delegateItem.isSaved ? Translation.tr("Connect") : Translation.tr("Join")
                                             font.family: Typo.label.fontFamily

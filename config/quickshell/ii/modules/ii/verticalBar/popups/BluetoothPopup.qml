@@ -267,7 +267,7 @@ RailPanel {
                         anchors.fill: parent
                         radius: HudTokens.radiusMedium
                         color: BluetoothStatus.enabled ? HudTokens.colCyan : ColorUtils.applyAlpha(HudTokens.colSurfaceHigh, HudTokens.alpha40)
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: Effects.duration(150) } }
 
                         Rectangle {
                             width: 18
@@ -276,7 +276,7 @@ RailPanel {
                             anchors.verticalCenter: parent.verticalCenter
                             x: BluetoothStatus.enabled ? 23 : 3
                             color: HudTokens.colWhite
-                            Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                            Behavior on x { NumberAnimation { duration: Effects.duration(150); easing.type: Easing.OutQuad } }
                         }
                     }
                 }

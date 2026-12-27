@@ -96,7 +96,7 @@ RailPanel {
             Behavior on x { NumberAnimation { duration: Effects.duration(75); easing.type: Easing.OutQuart } }
         }
 
-        implicitHeight: mainRow.implicitHeight + 16
+        implicitHeight: mainRow.implicitHeight + 24
 
         Rectangle {
             visible: Effects.bevel
@@ -119,23 +119,19 @@ RailPanel {
                 top: parent.top
                 left: parent.left
                 right: parent.right
-                margins: 8
+                margins: 12
             }
-            spacing: 8
+            spacing: 12
 
             ColumnLayout {
                 id: cardLayout
-                Layout.preferredWidth: 324
-                Layout.maximumWidth: 324
-                Layout.fillWidth: false
+                Layout.fillWidth: true
                 Layout.alignment: Qt.AlignTop
-                spacing: 4
+                spacing: 8
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    Layout.topMargin: 4
+                    spacing: 8
 
                     MaterialSymbol {
                         text: "graphic_eq"
@@ -145,24 +141,29 @@ RailPanel {
 
                     StyledText {
                         text: Translation.tr("Media Player")
-                        font.family: Typo.value.fontFamily
-                        font.pixelSize: Typo.value.pixelSize
-                        font.weight: Font.Bold
-                        color: HudTokens.colText
+                        font.family: Typo.header.fontFamily
+                        font.pixelSize: Typo.header.pixelSize
+                        font.weight: Typo.header.weight
+                        color: HudTokens.colTextHigh
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
                     }
 
                     RippleButton {
-                        implicitWidth: 24
-                        implicitHeight: 24
-                        buttonRadius: HudTokens.radiusMedium
-                        colBackground: ColorUtils.applyAlpha(HudTokens.colSurfaceHigh, HudTokens.alpha60)
-                        colBackgroundHover: ColorUtils.applyAlpha(HudTokens.colPink, HudTokens.alpha25)
+                        id: mediaCloseButton
+                        implicitWidth: 28
+                        implicitHeight: 28
+                        buttonRadius: HudTokens.radiusLarge
+                        colBackground: "transparent"
+                        colBackgroundHover: ColorUtils.applyAlpha(HudTokens.colPink, HudTokens.alpha18)
+                        colRipple: ColorUtils.applyAlpha(HudTokens.colPink, HudTokens.alpha25)
+                        Accessible.name: Translation.tr("Close")
                         contentItem: MaterialSymbol {
                             anchors.centerIn: parent
                             text: "close"
-                            iconSize: 14
-                            color: HudTokens.colText
+                            iconSize: 16
+                            color: mediaCloseButton.hovered ? HudTokens.colPink : HudTokens.colMuted
                         }
                         onClicked: root.hide()
                     }
@@ -172,9 +173,7 @@ RailPanel {
                 // clientd actions: available even without an MPRIS player.
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 6
-                    Layout.rightMargin: 6
-                    spacing: 6
+                    spacing: 8
                     Repeater {
                         model: ["Open clientd", "clientd lyrics"]
                         delegate: AbstractButton {
@@ -210,27 +209,28 @@ RailPanel {
                 // Album wallpaper sync: tint + wallpaper follow the playing cover.
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 6
-                    Layout.rightMargin: 6
                     spacing: 8
 
                     MaterialSymbol {
                         text: "palette"
                         iconSize: 18
-                        color: HudTokens.albumSync ? HudTokens.colCyan : HudTokens.colMuted
+                        color: HudTokens.albumSync ? HudTokens.accent : HudTokens.colMuted
                     }
 
                     StyledText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: Translation.tr("Album wallpaper")
                         font.family: Typo.value.fontFamily
                         font.pixelSize: Typo.value.pixelSize
                         font.weight: Font.DemiBold
                         color: HudTokens.colText
+                        elide: Text.ElideRight
                     }
 
                     StyledSwitch {
                         checked: HudTokens.albumSync
+                        activeColor: HudTokens.accent
                         Accessible.name: Translation.tr("Match wallpaper to album art")
                         onClicked: HudTokens.albumSync = checked
                     }
@@ -247,7 +247,7 @@ RailPanel {
                     visible: MprisController.activePlayer === null
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.margins: 24
+                    Layout.margins: 16
                     spacing: 8
 
                     MaterialSymbol {

@@ -47,25 +47,28 @@ Singleton {
     }
 
     function refresh() {
+        if (readProc.running) { readProc.again = true; return }
         readProc.buffer = []
         readProc.running = true
     }
 
     function copy(entry) {
         if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy`]);
+            Quickshell.execDetached(["bash", "-c", `printf '%s' '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy`]);
         else { // Stash
             const entryNumber = entry.split("\t")[0];
-            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy`]);
+            if (!/^\d+$/.test(entryNumber)) return;
+            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode '${entryNumber}' | wl-copy`]);
         }
     }
 
     function paste(entry) {
         if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy && wl-paste`]);
+            Quickshell.execDetached(["bash", "-c", `printf '%s' '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy && wl-paste`]);
         else { // Stash
             const entryNumber = entry.split("\t")[0];
-            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy; ${root.pressPasteCommand}`]);
+            if (!/^\d+$/.test(entryNumber)) return;
+            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode '${entryNumber}' | wl-copy; ${root.pressPasteCommand}`]);
         }
     }
 
@@ -75,7 +78,7 @@ Singleton {
             if (!isImage) return true;
             return entryIsImage(entry);
         }).slice(0, count)
-        const pasteCommands = [...targetEntries].reverse().map(entry => `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy && sleep ${root.pasteDelay} && ${root.pressPasteCommand}`)
+        const pasteCommands = [...targetEntries].reverse().map(entry => `printf '%s' '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy && sleep ${root.pasteDelay} && ${root.pressPasteCommand}`)
         // Act
         Quickshell.execDetached(["bash", "-c", pasteCommands.join(` && sleep ${root.pasteDelay} && `)]);
     }
@@ -83,14 +86,17 @@ Singleton {
     Process {
         id: deleteProc
         property string entry: ""
-        command: ["bash", "-c", `echo '${StringUtils.shellSingleQuoteEscape(deleteProc.entry)}' | ${root.cliphistBinary} delete`]
+        property var queue: []
+        command: ["bash", "-c", `printf '%s\\n' '${StringUtils.shellSingleQuoteEscape(deleteProc.entry)}' | ${root.cliphistBinary} delete`]
         function deleteEntry(entry) {
+            if (deleteProc.running) { deleteProc.queue.push(entry); return }
             deleteProc.entry = entry;
             deleteProc.running = true;
-            deleteProc.entry = "";
         }
         onExited: (exitCode, exitStatus) => {
-            root.refresh();
+            const next = queue.shift()
+            if (next === undefined) root.refresh();
+            else Qt.callLater(() => deleteEntry(next));
         }
     }
 
@@ -129,6 +135,7 @@ Singleton {
     Process {
         id: readProc
         property list<string> buffer: []
+        property bool again: false
 
         command: [root.cliphistBinary, "list"]
 
@@ -147,6 +154,7 @@ Singleton {
             } else {
                 console.warn("[Cliphist] Failed to refresh with code", exitCode, "and status", exitStatus)
             }
+            if (again) { again = false; Qt.callLater(root.refresh) }
         }
     }
 

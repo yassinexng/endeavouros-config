@@ -1,0 +1,206 @@
+#!/usr/bin/env node
+'use strict';
+const { spawn, spawnSync } = require('node:child_process');
+const { once } = require('node:events');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createInterface } = require('node:readline');
+const sleep = require('node:timers/promises').setTimeout;
+const assert = require('node:assert/strict');
+
+// No interfaces to the outside, no access to the user's notification daemon.
+if (process.argv[2] !== '--private') {
+  const result = spawnSync('unshare', ['-Ucn', 'dbus-run-session', '--config-file=' +
+    path.join(__dirname, 'session.conf'), '--', 'timeout', '55',
+    process.execPath, __filename, '--private'], { stdio: 'inherit' });
+  process.exit(result.status ?? 1);
+}
+
+const dir = path.resolve(__dirname, '..');
+const origin = 'https://web.whatsapp.com';
+const html = fs.readFileSync(path.join(__dirname, 'mock.html')).toString('base64');
+const profile = fs.mkdtempSync('/tmp/wa-reply-');
+const daemon = spawn('python3', [path.join(__dirname, 'daemon.py')], {stdio: ['pipe', 'pipe', 'inherit']});
+const notifications = [];
+const lines = createInterface({ input: daemon.stdout });
+lines.on('line', line => notifications.push(JSON.parse(line)));
+let browser;
+const pending = new Map();
+let sequence = 0;
+
+function cdp(method, params = {}, sessionId) {
+  return new Promise((resolve, reject) => {
+    const id = ++sequence;
+    pending.set(id, packet => packet.error ? reject(Error(method + ': ' + packet.error.message)) : resolve(packet.result));
+    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+  });
+}
+
+function launch() {
+  browser = spawn('/usr/bin/brave', ['--headless=new', '--user-data-dir=' + profile,
+    '--process-per-site', '--renderer-process-limit=2', '--js-flags=--optimize-for-size',
+    '--no-first-run', '--enable-unsafe-extension-debugging', '--remote-debugging-pipe',
+    '--load-extension=' + dir, 'about:blank'], {stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe']});
+  browser.stderr.setEncoding('utf8').on('data', msg => {
+    if (/FATAL|sandbox|extension|Uncaught|CONSOLE|ERROR:.*notification|unrecognized flag/i.test(msg)) process.stderr.write(msg);
+  });
+  let buffer = '';
+  browser.stdio[4].setEncoding('utf8').on('data', chunk => {
+    const packets = (buffer + chunk).split('\0');
+    buffer = packets.pop();
+    for (const raw of packets) {
+      const pkt = JSON.parse(raw);
+      if (pkt.id) {
+        pending.get(pkt.id)?.(pkt);
+        pending.delete(pkt.id);
+      } else if (pkt.method === 'Fetch.requestPaused') {
+        const { requestId, request } = pkt.params;
+        const mock = request.url === origin + '/';
+        cdp('Fetch.fulfillRequest', { requestId, responseCode: mock ? 200 : 404,
+          responseHeaders: [{name: 'Content-Type', value: 'text/html'}], body: mock ? html : '' }, pkt.sessionId);
+      } else if (pkt.method === 'Runtime.exceptionThrown') {
+        console.error(pkt.params.exceptionDetails.exception?.description);
+      }
+    }
+  });
+}
+
+async function until(fn, label, ms = 3000) {
+  const end = Date.now() + ms;
+  do {
+    const value = await fn();
+    if (value) return value;
+    await sleep(50);
+  } while (Date.now() < end);
+  throw Error('Timed out: ' + label);
+}
+
+async function attach(targetId) {
+  const {sessionId} = await cdp('Target.attachToTarget', {targetId, flatten: true});
+  await cdp('Runtime.enable', {}, sessionId);
+  const evaluate = async expression => {
+    const { result, exceptionDetails } = await cdp('Runtime.evaluate', {
+      expression, awaitPromise: true, returnByValue: true
+    }, sessionId);
+    if (exceptionDetails) throw Error(result.description || exceptionDetails.text);
+    return result.value;
+  };
+  return { evaluate, sessionId, targetId };
+}
+
+async function page() {
+  const { targetId } = await cdp('Target.createTarget', {url: 'about:blank'});
+  const p = await attach(targetId);
+  await cdp('Fetch.enable', {}, p.sessionId);
+  const nav = await cdp('Page.navigate', { url: origin }, p.sessionId);
+  assert(!nav.errorText, nav.errorText);
+  await until(() => p.evaluate('typeof incoming === "function"'), 'fixture');
+  assert.equal(await p.evaluate('Notification.permission'), 'granted');
+  return p;
+}
+
+async function workerTarget() {
+  return (await cdp('Target.getTargets')).targetInfos.find(t =>
+    t.type === 'service_worker' && /^chrome-extension:\/\/[a-p]+\/background\.js$/.test(t.url));
+}
+
+async function settings(tab, extensionURL) {
+  const style = `getComputedStyle(document.body).getPropertyValue('--primary').trim()`;
+  const motion = `getComputedStyle(document.querySelector('footer')).boxShadow`;
+  await tab.evaluate(`document.querySelector('footer').style.boxShadow='0 4px 20px black'`);
+  assert.equal(await tab.evaluate(style), '#f0f1ff');
+  assert.equal(await tab.evaluate(motion), 'none');
+  await tab.evaluate(`document.documentElement.className='light'`);
+  assert.equal(await tab.evaluate(style), '');
+  assert.notEqual(await tab.evaluate(motion), 'none');
+  await tab.evaluate(`document.documentElement.className='dark'`);
+
+  const url = new URL('options.html', extensionURL).href;
+  const options = await attach((await cdp('Target.createTarget', {url})).targetId);
+  await until(() => options.evaluate('document.querySelectorAll("input:enabled:checked").length === 3'), 'switch defaults');
+  await options.evaluate(`document.querySelectorAll('input').forEach(i => i.click())`);
+  await until(async () => !await tab.evaluate(style) && await tab.evaluate(motion) !== 'none', 'live preferences');
+  await until(() => options.evaluate(`chrome.storage.local.get().then(p => p.desktopReply === false)`), 'disable replies');
+  assert.deepEqual(await options.evaluate('chrome.storage.local.get()'), {
+    desktopReply: false, look: false, reducedMotion: false
+  });
+  await tab.evaluate('incoming("native", "native")');
+  const normal = await until(() => notifications.find(n => n.body?.endsWith('Message native')), 'native fallback');
+  assert(!normal.actions.includes('inline-reply'));
+  console.log('PASS dark/light, live switches, native fallback');
+}
+
+async function main() {
+  await once(lines, 'line');
+  launch();
+  console.log((await cdp('Browser.getVersion')).product);
+  let target = await until(workerTarget, '--load-extension', 1600).catch(() => null);
+  if (!target) {
+    console.log('Using Extensions.loadUnpacked');
+    await cdp('Extensions.loadUnpacked', {path: dir});
+    target = await until(workerTarget, 'extension worker');
+  } else console.log('--load-extension loaded the worker');
+  await cdp('Browser.grantPermissions', { origin, permissions: ['notifications'] });
+  const worker = await attach(target.targetId);
+  const tab = await page();
+  const other = await page();
+  const expected = [];
+  let clickCount = 0;
+  for (const mode of ['right', 'wrong', 'ambiguous', 'draft', 'timeout', 'click', 'restart', 'closed']) {
+    const source = mode === 'closed' ? other : tab;
+    const text = mode === 'click' ? '' : 'reply for ' + mode;
+    const success = mode === 'right' || mode === 'restart';
+    assert(await source.evaluate(`incoming('${mode}', '${mode}')`));
+    const n = await until(() => notifications.find(v => v.title === 'Ada' && v.body.endsWith('Message ' + mode)),
+      'org.freedesktop.Notifications.Notify: ' + mode);
+    assert(n.actions.includes('inline-reply'));
+    if (mode === 'right') {
+      const list = await worker.evaluate(`registration.getNotifications().then(ns => ns.map(n =>
+        [n.title,n.tag,n.body,n.icon.startsWith('data:image/'),n.actions]))`);
+      assert.deepEqual(list, [['Ada', 'right', 'Message right', true,
+        [{action: 'reply', type: 'text', title: 'Reply', placeholder: 'Reply', icon: ''}]]]);
+    }
+    if (mode === 'closed') await cdp('Target.closeTarget', {targetId: other.targetId});
+    if (mode === 'restart') {
+      await worker.evaluate('self.beforeRestart = true');
+      await cdp('Target.closeTarget', {targetId: target.targetId});
+      await until(async () => !await workerTarget(), 'worker stop');
+    }
+    if (mode === 'click') await cdp('Target.activateTarget', {targetId: other.targetId});
+    daemon.stdin.write(JSON.stringify([n.id, text]) + '\n');
+    if (mode === 'right') daemon.stdin.write(JSON.stringify([n.id, text]) + '\n');
+    if (mode !== 'closed') {
+      clickCount++;
+      await until(() => tab.evaluate(`clicks === ${clickCount} && document.hasFocus()`), mode + ' click and focus');
+      assert.equal(await other.evaluate('clicks'), 0);
+    }
+    if (success) {
+      expected.push(['Ada', text]);
+      await until(() => tab.evaluate(`sent.length >= ${expected.length}`), mode + ' send');
+      if (mode === 'restart') {
+        // CDP can reuse a worker registration's targetId across lifetimes.
+        const fresh = await attach((await workerTarget()).targetId);
+        assert.equal(await fresh.evaluate('typeof self.beforeRestart'), 'undefined');
+      }
+    } else if (text) {
+      await until(() => notifications.some(v => v.title === 'Not sent' && v.body.endsWith(text)), mode + ' recovery', 6500);
+      if (mode === 'draft') assert.equal(await tab.evaluate('editor.textContent'), 'my draft');
+    }
+    assert.deepEqual(await tab.evaluate('sent'), expected);
+    console.log('PASS', mode, success ? 'sent once' : text ? 'unsent text recovered' : 'opened without sending');
+  }
+  assert.equal(await tab.evaluate('shown'), clickCount);
+  assert.equal(notifications.filter(n => n.title === 'Not sent').length, 5);
+  await settings(tab, target.url);
+}
+
+process.exitCode = 1;
+main().then(() => { process.exitCode = 0; }, console.error).finally(async () => {
+  daemon.stdin.end();
+  if (browser && browser.exitCode === null) {
+    const exit = once(browser, 'exit');
+    cdp('Browser.close');
+    await exit;
+  }
+  fs.rmSync(profile, {recursive: true, force: true, maxRetries: 3});
+});

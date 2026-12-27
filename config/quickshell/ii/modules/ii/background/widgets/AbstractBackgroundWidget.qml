@@ -90,9 +90,16 @@ AbstractWidget {
                 const output = leastBusyRegionOutputCollector.text;
                 // console.log("[Background] Least busy region output:", output)
                 if (output.length === 0) return;
-                const parsedContent = JSON.parse(output);
+                let parsedContent;
+                try {
+                    parsedContent = JSON.parse(output);
+                } catch (e) {
+                    console.warn("[Background] least-busy-region output:", e);
+                    return;
+                }
                 root.dominantColor = parsedContent.dominant_color || Appearance.colors.colPrimary;
                 if (root.placementStrategy === "free") return;
+                if (!Number.isFinite(parsedContent.center_x) || !Number.isFinite(parsedContent.center_y)) return;
                 root.targetX = parsedContent.center_x * root.wallpaperScale - root.width / 2;
                 root.targetY  = parsedContent.center_y * root.wallpaperScale - root.height / 2;
             }

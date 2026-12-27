@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.services
 import qs
 import QtQuick
 import Quickshell
@@ -27,16 +28,27 @@ Singleton {
         property bool popup: false
         property bool isTransient: notification?.hints.transient ?? false
         property string appIcon: notification?.appIcon ?? ""
-        property string appName: notification?.appName ?? ""
+        property string appName: notification?.appName ?? replyApp
         property string body: notification?.body ?? ""
         property string image: notification?.image ?? ""
         property string summary: notification?.summary ?? ""
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
         property Timer timer
+        // Drafts stay in the live wrapper, never in history JSON.
+        property string replyApp
+        property string draft
+        readonly property bool held: root.composingId === notificationId || sent.running
+        property Timer sent: Timer {
+            interval: root.feedback.timeout
+            onTriggered: {
+                if (!wrapper.notification) root.discardNotification(wrapper.notificationId);
+                else Qt.callLater(root.timeoutNotification, wrapper.notificationId);
+            }
+        }
 
         onNotificationChanged: {
-            if (notification === null && root.list.indexOf(wrapper) !== -1) {
+            if (notification === null && !held && !draft && root.list.indexOf(wrapper) !== -1) {
                 root.discardNotification(notificationId);
             }
         }
@@ -71,6 +83,7 @@ Singleton {
                 return;
             }
             const notifObject = root.list[index];
+            if (notifObject.held) return;
             if (notifObject.isTransient) root.discardNotification(notificationId);
             else root.timeoutNotification(notificationId);
             destroy();
@@ -78,14 +91,17 @@ Singleton {
     }
 
     property bool silent: false
+    readonly property var feedback: Config.options.osd
     property int unread: 0
     property var filePath: Directories.notificationsPath
     property bool updatingList: false
     property list<Notif> list: []
     readonly property bool privateView: GlobalStates.conceal
     property var popupList: privateView ? [] : list.filter((notif) => notif?.popup);
-    property int composingId: -1
-    onPrivateViewChanged: if (privateView) composingId = -1
+    property var composer: null
+    readonly property int composingId: composer?.entry?.notificationId ?? -1
+    onPrivateViewChanged: if (privateView) composer?.finish(false)
+
     property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
         || (GlobalStates?.fullscreen ?? false) || (GlobalStates?.recording ?? false)
     property var latestTimeForApp: Object.create(null)
@@ -255,20 +271,15 @@ Singleton {
     }
 
     function timeoutNotification(id) {
-        if (composingId === id) return
         const index = root.list.findIndex((notif) => notif && notif.notificationId === id);
+        if (root.list[index]?.held) return;
         if (root.list[index] != null)
             root.list[index].popup = false;
         root.timeout(id);
     }
 
     function timeoutAll() {
-        root.popupList.forEach((notif) => {
-            if (notif) root.timeout(notif.notificationId);
-        })
-        root.popupList.forEach((notif) => {
-            if (notif) notif.popup = false;
-        });
+        root.popupList.slice().forEach(notif => root.timeoutNotification(notif.notificationId));
     }
 
     function attemptInvokeAction(id, notifIdentifier) {

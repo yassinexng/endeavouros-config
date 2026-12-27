@@ -61,6 +61,7 @@ RailPanel {
     IpcHandler {
         target: "devicesPopup"
         function toggle(): void { panel.visible = !panel.visible }
+        function open(): void { panel.visible = true }
         function close(): void { panel.visible = false }
     }
     Timer { running: panel.visible; repeat: true; interval: 20000; onTriggered: panel.refresh() }
@@ -115,14 +116,28 @@ RailPanel {
             spacing: 5
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: 10
+                spacing: 8
                 MaterialSymbol { text: "devices"; iconSize: 22; color: HudTokens.colCyan }
-                StyledText { text: "Connect to devices"; font.bold: true; color: HudTokens.colWhite; Layout.fillWidth: true }
+                StyledText {
+                    text: "Connect to devices"
+                    font.family: Typo.header.fontFamily
+                    font.pixelSize: Typo.header.pixelSize
+                    font.weight: Typo.header.weight
+                    color: HudTokens.colTextHigh
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
+                }
                 RippleButton {
-                    implicitWidth: 32; implicitHeight: 32
+                    id: devicesCloseButton
+                    implicitWidth: 28; implicitHeight: 28
+                    buttonRadius: HudTokens.radiusLarge
+                    colBackground: "transparent"
+                    colBackgroundHover: ColorUtils.applyAlpha(HudTokens.colPink, HudTokens.alpha18)
+                    colRipple: ColorUtils.applyAlpha(HudTokens.colPink, HudTokens.alpha25)
                     Accessible.name: "Close"
                     onClicked: panel.visible = false
-                    contentItem: MaterialSymbol { text: "close"; iconSize: 18; color: HudTokens.colMuted; anchors.centerIn: parent }
+                    contentItem: MaterialSymbol { text: "close"; iconSize: 16; color: devicesCloseButton.hovered ? HudTokens.colPink : HudTokens.colMuted; anchors.centerIn: parent }
                 }
             }
             RowLayout {
@@ -159,7 +174,12 @@ RailPanel {
                 title: "Phone hotspot setup"; subtitle: "Restore after restart with USB"
                 onClicked: panel.setup("hotspot")
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: ColorUtils.applyAlpha(HudTokens.colViolet, HudTokens.alpha25) }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                visible: !panel.setupTab && panel.pcReady
+                color: ColorUtils.applyAlpha(HudTokens.colViolet, HudTokens.alpha25)
+            }
             PopupRow {
                 Layout.fillWidth: true
                 iconName: "terminal"; iconColor: HudTokens.colViolet

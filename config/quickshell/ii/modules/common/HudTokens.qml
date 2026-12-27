@@ -25,6 +25,8 @@ Singleton {
     readonly property real hue: Math.max(0, dominant.hslHue)
     readonly property real chroma: Math.min(0.65, dominant.hslSaturation * 1.2)
     readonly property color accent: fixedTheme ? BaseTokens.colCyan : Qt.hsla(hue, chroma, 0.78, 1)
+    readonly property color wallpaperAccent: fixedTheme ? BaseTokens.colCyan
+        : Qt.hsla(Math.max(0, wallTint.hslHue), Math.min(0.65, wallTint.hslSaturation * 1.2), 0.78, 1)
     readonly property color colBackground: fixedTheme ? BaseTokens.colBackground : Qt.hsla(hue, chroma * 0.80, 0.085, 1)
     readonly property color colSurfaceHigh: fixedTheme ? BaseTokens.colSurfaceHigh : Qt.hsla(hue, chroma * 0.58, 0.235, 1)
     readonly property color sidebarTint: Qt.rgba(accent.r, accent.g, accent.b, 0.13)
@@ -67,6 +69,7 @@ Singleton {
 
     readonly property int radiusSmall: 7
     readonly property int radiusMedium: 13
+    readonly property int radiusWindow: 16
     readonly property int radiusLarge: 20
     readonly property int radiusHairline: 2
     readonly property int radiusTiny: 4

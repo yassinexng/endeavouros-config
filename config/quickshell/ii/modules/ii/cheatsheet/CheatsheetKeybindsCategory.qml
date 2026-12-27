@@ -60,7 +60,7 @@ Column {
         "Page_↑/↓": "⇞/⇟",
     })
 
-    property var keyBlacklist: ["SUPER_L", "SUPER_R"]
+    property var keyBlacklist: ["Super_L", "Super_R", "SUPER_L", "SUPER_R"]
     property var keySubstitutions: Object.assign({
         "Super": "",
         "mouse_up": "Scroll ↓",    // ikr, weird
@@ -69,6 +69,9 @@ Column {
         "mouse:273": "RMB",
         "mouse:275": "MouseBack",
         "Slash": "/",
+        "Comma": ",",
+        "Period": ".",
+        "Grave": "`",
         "Hash": "#",
         "Return": "Enter",
         // "Shift": "",
@@ -117,24 +120,21 @@ Column {
 
     function containsNonFirstRepetitive(bind) {
         const key = bind.key;
-        if (key.includes("mouse") || key.includes("page")) return false;
-        // Contains non-1 number
-        if (/\d/.test(key) && !key.includes("1")) return true;
-        // Contains non-left direction
-        if (/^(right|up|down)\b/i.test(key)) return true;
-        return false;
+        // Number row and arrows are listed once; F-keys and mouse buttons are not repeats
+        return /^[02-9]$/.test(key) || /^(right|up|down)$/i.test(key);
     }
 
     function containsFirstRepetitive(bind) {
         const key = bind.key;
-        return key.includes("1") || /left/i.test(key);
+        return key === "1" || /^left$/i.test(key);
     }
 
     function transformKey(key) {
-        const replaced = root.keySubstitutions[key] || key;
-        const denumbered = replaced.replace("1", "<Number>");
-        const dedirectioned = denumbered.replace("Left", "<Direction>");
-        return dedirectioned;
+        if (key === "1") return "<Number>";
+        if (/^left$/i.test(key)) return "<Direction>";
+        // Hyprland reports keys as written in the config ("comma", "grave", "escape")
+        const name = key.length > 1 && !key.includes(":") && !key.includes("_") ? key[0].toUpperCase() + key.slice(1) : key;
+        return root.keySubstitutions[key] || root.keySubstitutions[name] || name;
     }
 
     function transformDescription(bind, categoryName) {

@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+profile = Path.home() / '.local/share/whatsapp-app'
+if len(sys.argv) == 1 and os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
+    try:
+        windows = json.loads(subprocess.check_output(['hyprctl', 'clients', '-j'], timeout=2))
+        for window in windows:
+            if window['class'] != 'brave-web.whatsapp.com__-Default' or not window['mapped']:
+                continue
+            args = Path(f"/proc/{window['pid']}/cmdline").read_bytes().split(b'\0')
+            if os.fsencode(f'--user-data-dir={profile}') in args:
+                target = json.dumps('address:'+window['address'])
+                subprocess.run(['hyprctl', 'dispatch', 'hl.dsp.focus({window='+target+'})'], check=True)
+                sys.exit(0)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        pass
+
+flags = ['--app=https://web.whatsapp.com', '--class=whatsapp-app',
+         f'--user-data-dir={profile}', '--ozone-platform=wayland', '--no-first-run',
+         '--disable-background-mode', '--process-per-site', '--renderer-process-limit=2',
+         '--js-flags=--optimize-for-size',
+         '--disable-features=SpareRendererForSitePerProcess,Prerender2']
+extension = Path.home() / 'Projects/whatsapp-reply'
+if (extension / 'manifest.json').is_file():
+    flags.append(f'--load-extension={extension}')
+os.execvp('brave', ['brave', *flags, '--', *sys.argv[1:]])

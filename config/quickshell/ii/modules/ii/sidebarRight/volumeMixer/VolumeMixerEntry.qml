@@ -59,12 +59,12 @@ Item {
 
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: 150
+                        duration: Effects.duration(150)
                     }
                 }
                 Behavior on desaturation {
                     NumberAnimation {
-                        duration: 150
+                        duration: Effects.duration(150)
                     }
                 }
             }

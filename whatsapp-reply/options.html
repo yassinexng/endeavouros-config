@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp Web settings</title>
+<style>
+  body { margin: 0; background: #101423; color: #f0f1ff; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 24rem; margin: 8vh auto; padding: 24px; }
+  h1 { font-size: 24px; margin: 0 0 24px; }
+  label { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; cursor: pointer; }
+  input { appearance: none; cursor: pointer; margin: 0; padding: 4px; border-radius: 13px; background: #8f9ac0; width: 44px; height: 24px; }
+  input::before { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: #0a0e1a; }
+  input:checked { background: #c6c6ed; }
+  input:checked::before { margin-left: auto; }
+  input:focus-visible { outline: 2px solid #c6c6ed; outline-offset: 4px; }
+  p { color: #a8b0d8; }
+</style>
+<main>
+  <h1>WhatsApp Web</h1>
+  <label>Look <input id="look" type="checkbox" role="switch" disabled></label>
+  <label>Reduced motion <input id="reducedMotion" type="checkbox" role="switch" disabled></label>
+  <label>Desktop reply <input id="desktopReply" type="checkbox" role="switch" disabled></label>
+  <p role="status">Look and reduced motion apply in dark mode.</p>
+</main>
+<script src="options.js"></script>
+</html>

@@ -14,23 +14,68 @@ import Quickshell.Hyprland
 Singleton {
     id: root
     property string filePath: Directories.generatedMaterialThemePath
+    readonly property var darkRoles: ({
+        m3background: () => HudTokens.roleBackground,
+        m3onBackground: () => HudTokens.roleText,
+        m3surface: () => HudTokens.roleSurface,
+        m3surfaceDim: () => HudTokens.roleBackground,
+        m3surfaceBright: () => HudTokens.roleFloating,
+        m3surfaceContainerLowest: () => HudTokens.roleBackground,
+        m3surfaceContainerLow: () => HudTokens.roleSurface,
+        m3surfaceContainer: () => HudTokens.roleRaised,
+        m3surfaceContainerHigh: () => HudTokens.surfaceStep3,
+        m3surfaceContainerHighest: () => HudTokens.roleFloating,
+        m3surfaceVariant: () => HudTokens.surfaceStep3,
+        m3onSurface: () => HudTokens.roleText,
+        m3onSurfaceVariant: () => HudTokens.colNeutral,
+        m3outline: () => HudTokens.roleMuted,
+        m3outlineVariant: () => HudTokens.edge,
+        m3surfaceTint: () => HudTokens.accent,
+        m3primary: () => HudTokens.accent,
+        m3onPrimary: () => HudTokens.roleBackground,
+        m3primaryContainer: () => HudTokens.surfaceStep3,
+        m3onPrimaryContainer: () => HudTokens.roleText,
+        m3secondary: () => HudTokens.roleFocus,
+        m3onSecondary: () => HudTokens.roleBackground,
+        m3secondaryContainer: () => HudTokens.roleRaised,
+        m3onSecondaryContainer: () => HudTokens.roleText,
+        m3secondaryFixed: () => HudTokens.colNeutral,
+        m3secondaryFixedDim: () => HudTokens.roleFocus,
+        m3onSecondaryFixed: () => HudTokens.roleBackground,
+        m3onSecondaryFixedVariant: () => HudTokens.roleSurface
+    })
+    property var fileRoles: ({})
+    readonly property var colors: Appearance.m3colors
 
     function reapplyTheme() {
         themeFileView.reload()
     }
 
     function applyColors(fileContent) {
-        const json = JSON.parse(fileContent)
+        let json;
+        try {
+            json = JSON.parse(fileContent)
+        } catch (e) {
+            console.warn("[MaterialThemeLoader] generated colors not ready:", e);
+            return;
+        }
+        for (const role in darkRoles) {
+            if (!(role in fileRoles)) fileRoles[role] = colors[role];
+        }
         for (const key in json) {
             if (json.hasOwnProperty(key)) {
                 // Convert snake_case to CamelCase
                 const camelCaseKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
                 const m3Key = `m3${camelCaseKey}`
-                Appearance.m3colors[m3Key] = json[key]
+                if (m3Key in darkRoles) fileRoles[m3Key] = json[key];
+                else colors[m3Key] = json[key];
             }
         }
 
-        Appearance.m3colors.darkmode = (Appearance.m3colors.m3background.hslLightness < 0.5)
+        colors.m3background = fileRoles.m3background;
+        colors.darkmode = colors.m3background.hslLightness < 0.5;
+        for (const role in darkRoles)
+            colors[role] = colors.darkmode ? Qt.binding(darkRoles[role]) : fileRoles[role];
     }
 
     function resetFilePathNextTime() {

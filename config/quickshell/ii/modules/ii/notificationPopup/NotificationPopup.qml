@@ -18,7 +18,7 @@ Scope {
 
         WlrLayershell.namespace: "quickshell:notificationPopup"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: Notifications.composer?.replyWindow === root ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         exclusiveZone: 0
 
         readonly property var dock: Config.options.bar.vertical ? HudTokens.placement(screen) : null

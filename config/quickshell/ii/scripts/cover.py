@@ -27,10 +27,13 @@ def cover(url):
             path.replace(target)
         finally:
             path.unlink(missing_ok=True)
-        others = (p for p in cache.glob('*.jpg') if p != target)
-        for old in sorted(others, key=lambda p: p.stat().st_mtime, reverse=True)[15:]:
-            old.unlink(missing_ok=True)
-    print(target.as_uri())
+        try:
+            others = (p for p in cache.glob('*.jpg') if p != target)
+            for old in sorted(others, key=lambda p: p.stat().st_mtime, reverse=True)[15:]:
+                old.unlink(missing_ok=True)
+        except OSError:
+            pass
+    print(target.absolute().as_uri())
 
 
 if __name__ == '__main__':

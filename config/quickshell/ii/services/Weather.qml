@@ -65,7 +65,7 @@ Singleton {
         const body = JSON.stringify({ savedAt: Date.now(), payload: payload });
         Quickshell.execDetached([
             "bash", "-c",
-            `mkdir -p '${Quickshell.env("HOME")}/.cache/quickshell' && printf '%s' ${root.shellQuote(body)} > '${root.cachePath}'`
+            `mkdir -p ${root.shellQuote(Quickshell.env("HOME") + "/.cache/quickshell")} && printf '%s' ${root.shellQuote(body)} > ${root.shellQuote(root.cachePath + ".tmp")} && mv ${root.shellQuote(root.cachePath + ".tmp")} ${root.shellQuote(root.cachePath)}`
         ]);
     }
 

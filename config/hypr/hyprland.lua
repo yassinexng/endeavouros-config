@@ -156,7 +156,10 @@ try(function()
                 active_border   = "rgba(9edddbe0)",
                 inactive_border = "rgba(7491ab55)",
             },
-            resize_on_border = false,
+            resize_on_border = true,
+            extend_border_grab_area = 8,
+            hover_icon_on_border = true,
+            resize_corner = 0, -- use the corner nearest the pointer
             allow_tearing    = false,
             layout           = "dwindle",
         },
@@ -199,12 +202,15 @@ try(function()
 
     hl.curve("inkGlide", { type = "bezier", points = {{0.16, 1.0}, {0.30, 1.0}} })
     hl.animation({ leaf = "global",           enabled = true,  speed = 3,   bezier = "inkGlide" })
-    hl.animation({ leaf = "border",           enabled = true,  speed = 3,   bezier = "easeOutQuart" })
     hl.animation({ leaf = "borderangle",      enabled = false, speed = 1,   bezier = "linear" })
-    hl.animation({ leaf = "windows",          enabled = true,  speed = 2.6, bezier = "inkGlide" })
-    hl.animation({ leaf = "windowsIn",        enabled = true,  speed = 2.6, bezier = "inkGlide", style = "popin 94%" })
-    hl.animation({ leaf = "windowsOut",       enabled = true,  speed = 1.4, bezier = "easeOutQuart", style = "popin 96%" })
-    hl.animation({ leaf = "windowsMove",      enabled = true,  speed = 2.6, bezier = "inkGlide" })
+    function inkWindowMotion(factor)
+        hl.animation({ leaf = "border",      enabled = true, speed = 3 * factor,   bezier = "easeOutQuart" })
+        hl.animation({ leaf = "windows",     enabled = true, speed = 2.6 * factor, bezier = "inkGlide" })
+        hl.animation({ leaf = "windowsIn",   enabled = true, speed = 2.6 * factor, bezier = "inkGlide", style = "popin 94%" })
+        hl.animation({ leaf = "windowsOut",  enabled = true, speed = 1.4 * factor, bezier = "easeOutQuart", style = "popin 96%" })
+        hl.animation({ leaf = "windowsMove", enabled = true, speed = 2.6 * factor, bezier = "inkGlide" })
+    end
+    inkWindowMotion(1)
     hl.animation({ leaf = "fadeIn",           enabled = true,  speed = 3,   bezier = "easeOutQuart" })
     hl.animation({ leaf = "fadeOut",          enabled = true,  speed = 2.5, bezier = "easeOutQuart" })
     hl.animation({ leaf = "fade",             enabled = true,  speed = 3,   bezier = "quick" })
@@ -263,11 +269,100 @@ try(function()
     end })
 end)
 
+-- Cheatsheet text (SUPER + slash), "Category: description". Binds themselves are unchanged.
+local bindInfo = {
+    ["SUPER + Q"] = "Apps: Terminal",
+    ["SUPER + E"] = "Apps: Files",
+    ["SUPER + B"] = "Apps: Brave browser",
+    ["SUPER + T"] = "Apps: Quick task",
+    ["SUPER + SHIFT + N"] = "Apps: Notepad",
+    ["SUPER + SHIFT + Return"] = "Apps: Scratchpad terminal",
+    ["SUPER + G"] = "Apps: Game layer menu",
+    ["SUPER + Super_L"] = "Shell: Tap for the workspace Stage",
+    ["SUPER + Space"] = "Shell: Search",
+    ["SUPER + D"] = "Shell: Search",
+    ["SUPER + Tab"] = "Shell: Workspace overview",
+    ["ALT + Tab"] = "Shell: Workspace overview",
+    ["SUPER + A"] = "Shell: Control center",
+    ["SUPER + N"] = "Shell: Control center",
+    ["SUPER + SHIFT + V"] = "Shell: Clipboard history",
+    ["SUPER + period"] = "Shell: Emoji picker",
+    ["SUPER + W"] = "Shell: Wallpapers",
+    ["SUPER + SHIFT + W"] = "Shell: Next wallpaper",
+    ["SUPER + SHIFT + D"] = "Shell: Light or dark theme",
+    ["SUPER + comma"] = "Shell: Settings",
+    ["SUPER + slash"] = "Shell: This cheatsheet",
+    ["SUPER + SHIFT + P"] = "Shell: Session menu",
+    ["SUPER + SHIFT + R"] = "Shell: Restart the shell",
+    ["SUPER + C"] = "Windows: Close window",
+    ["SUPER + V"] = "Windows: Float window",
+    ["SUPER + P"] = "Windows: Pseudo-tile window",
+    ["SUPER + SHIFT + T"] = "Windows: Pin window",
+    ["SUPER + SHIFT + L"] = "Windows: Switch layout",
+    ["SUPER + left"] = "Windows: Focus left",
+    ["SUPER + mouse:272"] = "Windows: Move window",
+    ["SUPER + mouse:273"] = "Windows: Resize window",
+    ["SUPER + R"] = "Windows: Resize mode · arrows or HJKL · Shift fine, Ctrl large",
+    ["SUPER + CTRL + left"] = "Windows: Narrow window",
+    ["SUPER + CTRL + right"] = "Windows: Widen window",
+    ["SUPER + CTRL + up"] = "Windows: Shorten window",
+    ["SUPER + CTRL + down"] = "Windows: Lengthen window",
+    ["resize:1"] = "Resize: One third width",
+    ["resize:2"] = "Resize: Half width",
+    ["resize:3"] = "Resize: Two thirds width",
+    ["resize:E"] = "Resize: Equalise split",
+    ["resize:Return"] = "Resize: Leave resize mode",
+    ["resize:escape"] = "Resize: Leave resize mode",
+    ["Caps_Lock"] = "Devices: Refresh Caps Lock indicator",
+    ["SUPER + SHIFT + G"] = "Windows: Look mode, then H J K L",
+    ["SUPER + 1"] = "Workspaces: Go to workspace 1",
+    ["SUPER + SHIFT + 1"] = "Workspaces: Move window to workspace 1",
+    ["SUPER + grave"] = "Workspaces: Special workspace",
+    ["SUPER + SHIFT + grave"] = "Workspaces: Move window to special workspace",
+    ["SUPER + mouse_down"] = "Workspaces: Next workspace",
+    ["SUPER + mouse_up"] = "Workspaces: Previous workspace",
+    ["SUPER + S"] = "Capture: Screenshot",
+    ["SUPER + SHIFT + S"] = "Capture: Screenshot mode: R area, W window, S screen",
+    ["Print"] = "Capture: Screenshot",
+    ["F10"] = "Capture: Screenshot",
+    ["SUPER + SHIFT + M"] = "Devices: Mute microphone",
+    ["SUPER + SHIFT + C"] = "Devices: Camera on or off",
+    ["F4"] = "Devices: Play or pause",
+    ["F5"] = "Devices: Keyboard light",
+    ["SUPER + ALT + F10"] = "Devices: Keyboard light",
+    ["F6"] = "Devices: Brightness down",
+    ["F7"] = "Devices: Brightness up",
+    ["F8"] = "Devices: Virtual display",
+    ["SUPER + F8"] = "Devices: Power profile",
+    ["SUPER + F9"] = "Devices: G-Mode",
+    ["SUPER + F11"] = "Devices: Home network status",
+    ["SUPER + F12"] = "Devices: Open home share",
+    ["SUPER + ALT + P"] = "Phone: Phone workspace",
+    ["SUPER + ALT + V"] = "Phone: Paste clipboard to phone",
+    ["SUPER + ALT + SHIFT + V"] = "Phone: Share clipboard to phone",
+}
+do
+    local rawBind = hl.bind
+    pcall(function()
+        hl.bind = function(keys, action, opts)
+            local info = bindInfo[keys]
+            if info and not (opts and opts.description) then
+                local copy = { description = info }
+                for k, v in pairs(opts or {}) do copy[k] = v end
+                opts = copy
+            end
+            if opts then return rawBind(keys, action, opts) end
+            return rawBind(keys, action)
+        end
+    end)
+end
+
 -- Intentional duplicates: SUPER+A and SUPER+N toggle the right sidebar; SUPER+D and SUPER+Space toggle Quickshell search.
 -- SUPER+V toggles floating; SUPER+SHIFT+V toggles clipboard. SUPER+F9 toggles G-Mode; SUPER+ALT+F10 controls keyboard backlight; F10 takes a screenshot.
 hl.bind(mod .. " + Q", hl.dsp.exec_cmd("systemd-run --user --scope -p MemoryHigh=6G -- " .. terminal))
 hl.bind(mod .. " + E", hl.dsp.exec_cmd("systemd-run --user --scope -p MemoryHigh=6G -- " .. fileManager))
 -- SUPER+R enters the resize submap (defined below)
+try(function() hl.bind("Caps_Lock", hl.dsp.global("quickshell:inkCapsLock"), { non_consuming = true, ignore_mods = true }) end)
 hl.bind(mod .. " + D", hl.dsp.exec_cmd("qs -c ii ipc call search toggle"))
 hl.bind(mod .. " + T", hl.dsp.exec_cmd(home .. "/.local/bin/ink-tasks --quick"))
 try(function() hl.window_rule({ name = "ink-task-editor", match = { class = "^ink-tasks$" }, float = true, center = true }) end)
@@ -348,13 +443,46 @@ try(function()
     hl.bind(mod .. " + SHIFT + Return", hl.dsp.exec_cmd(home .. "/.local/bin/ink-scratchpad"))
 end)
 
+inkResizeStep = 10
 try(function()
+    local directions = { left = {-1, 0, "H"}, right = {1, 0, "L"}, up = {0, -1, "K"}, down = {0, 1, "J"} }
+    local function nudge(dir, scale)
+        return function()
+            local px = math.max(1, math.floor(inkResizeStep * scale + 0.5))
+            hl.dispatch(hl.dsp.window.resize({ x = dir[1] * px, y = dir[2] * px, relative = true }))
+        end
+    end
+    for arrow, dir in pairs(directions) do
+        hl.bind(mod .. " + CTRL + " .. arrow, nudge(dir, 1), { repeating = true })
+    end
     hl.define_submap("resize", function()
-        hl.bind("right",  hl.dsp.window.resize({ x = 10, y = 0, relative = true }), { repeating = true })
-        hl.bind("left",   hl.dsp.window.resize({ x = -10, y = 0, relative = true }), { repeating = true })
-        hl.bind("up",     hl.dsp.window.resize({ x = 0, y = -10, relative = true }), { repeating = true })
-        hl.bind("down",   hl.dsp.window.resize({ x = 0, y = 10, relative = true }), { repeating = true })
-        hl.bind("escape", hl.dsp.submap("reset"))
+        local function bind(key, action, repeating)
+            hl.bind(key, action, { description = bindInfo["resize:" .. key], repeating = repeating or false })
+        end
+        for arrow, dir in pairs(directions) do
+            for prefix, scale in pairs({ [""] = 1, ["SHIFT + "] = 0.25, ["CTRL + "] = 4 }) do
+                for _, key in ipairs({arrow, dir[3]}) do
+                    bindInfo["resize:" .. prefix .. key] = "Resize: " .. arrow .. (scale < 1 and " (fine)" or scale > 1 and " (large)" or "")
+                    bind(prefix .. key, nudge(dir, scale), true)
+                end
+            end
+        end
+        for i, fraction in ipairs({1/3, 1/2, 2/3}) do
+            bind(tostring(i), function()
+                local w = hl.get_active_window()
+                if not w then return end
+                local m = w.monitor or hl.get_active_monitor()
+                if not m then return end
+                local width = math.floor(m.width / m.scale * fraction + 0.5)
+                hl.dispatch(hl.dsp.window.resize({ x = width - (w.size.x or w.size[1]), y = 0, relative = true }))
+            end)
+        end
+        bind("E", function()
+            local master = hl.get_config("general.layout") == "master"
+            hl.dispatch(hl.dsp.layout(master and "mfact exact 0.5" or "splitratio exact 1"))
+        end)
+        bind("escape", hl.dsp.submap("reset"))
+        bind("Return", hl.dsp.submap("reset"))
     end)
     hl.bind(mod .. " + R", hl.dsp.submap("resize"))
 
@@ -448,21 +576,30 @@ end)
 try(function()
     hl.window_rule({ match = { class = "blueman-manager" }, float = true, size = { 700, 600 } })
 end)
+-- Keep the standalone look until InkWindows supplies the live theme.
+local fallbackRules = {}
+local function fallbackRule(spec)
+    fallbackRules[#fallbackRules + 1] = hl.window_rule(spec)
+end
+function inkUseWindowTheme()
+    for _, rule in ipairs(fallbackRules) do rule:set_enabled(false) end
+    fallbackRules = {}
+end
 try(function()
-    hl.window_rule({
+    fallbackRule({
         match = { float = true },
         border_color = with_alpha(hud_tokens.palette.violet, "aa") .. " " .. with_alpha(hud_tokens.palette.violet, "77"),
     })
 end)
 
 try(function()
-    hl.window_rule({ name = "dolphin-themed", match = { class = "org.kde.dolphin" }, rounding = hud_tokens.radii[3] })
+    fallbackRule({ name = "dolphin-themed", match = { class = "org.kde.dolphin" }, rounding = hud_tokens.radii[3] })
 end)
 try(function()
-    hl.window_rule({ name = "obsidian-themed", match = { class = "obsidian" }, rounding = hud_tokens.radii[3] })
+    fallbackRule({ name = "obsidian-themed", match = { class = "obsidian" }, rounding = hud_tokens.radii[3] })
 end)
 try(function()
-    hl.window_rule({ name = "spotify-themed", match = { class = "spotify" }, rounding = hud_tokens.radii[3] })
+    fallbackRule({ name = "spotify-themed", match = { class = "spotify" }, rounding = hud_tokens.radii[3] })
 end)
 try(function()
     hl.window_rule({ name = "float-dialogs", match = { title = "(Open|Save|Preferences|Settings|Confirm|Properties|Choose).*" }, float = true, center = true, size = { 900, 650 } })
@@ -486,7 +623,7 @@ try(function()
     hl.window_rule({ name = "gamelayer-immediate", match = { class = "wofi|rofi", title = "^Games$" }, immediate = true })
 end)
 try(function()
-    hl.window_rule({ name = "pinned-border", match = { pin = true }, border_color = with_alpha(hud_tokens.palette.cyan, "ff") .. " " .. with_alpha(hud_tokens.palette.violet, "77") })
+    fallbackRule({ name = "pinned-border", match = { pin = true }, border_color = with_alpha(hud_tokens.palette.cyan, "ff") .. " " .. with_alpha(hud_tokens.palette.violet, "77") })
 end)
 
 try(function()

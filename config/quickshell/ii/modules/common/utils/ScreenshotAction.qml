@@ -38,7 +38,7 @@ Singleton {
         const cleanup = `rm '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
         const uploadAndGetUrl = (filePath) => {
-            return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint} | jq -r '.files[0].url'`
+            return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' '${StringUtils.shellSingleQuoteEscape(root.fileUploadApiEndpoint)}' | jq -r '.files[0].url'`
         }
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
         switch (action) {
@@ -46,33 +46,25 @@ Singleton {
                 if (saveDir === "") {
                     // not saving the screenshot, just copy to clipboard
                     return ["bash", "-c", `${cropToStdout} | wl-copy && ${cleanup}`]
-                    break;
                 }
                 return [
                     "bash", "-c",
                     `mkdir -p '${StringUtils.shellSingleQuoteEscape(saveDir)}' && \
                     saveFileName="screenshot-$(date '+%Y-%m-%d_%H.%M.%S').png" && \
-                    savePath="${saveDir}/$saveFileName" && \
+                    savePath='${StringUtils.shellSingleQuoteEscape(saveDir)}'"/$saveFileName" && \
                     ${cropToStdout} | tee >(wl-copy) > "$savePath" && \
                     ${cleanup}`
                 ]
-
-                break;
             case ScreenshotAction.Action.Edit:
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]
-                break;
             case ScreenshotAction.Action.Search:
-                return ["bash", "-c", `${cropInPlace} && xdg-open "${root.imageSearchEngineBaseUrl}$(${uploadAndGetUrl(screenshotPath)})" && ${cleanup}`]
-                break;
+                return ["bash", "-c", `${cropInPlace} && xdg-open '${StringUtils.shellSingleQuoteEscape(root.imageSearchEngineBaseUrl)}'"$(${uploadAndGetUrl(screenshotPath)})" && ${cleanup}`]
             case ScreenshotAction.Action.CharRecognition:
                 return ["bash", "-c", `${cropInPlace} && tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]
-                break;
             case ScreenshotAction.Action.Record:
-                return ["bash", "-c", `${Directories.recordScriptPath} --region '${slurpRegion}'`]
-                break;
+                return ["bash", "-c", `'${StringUtils.shellSingleQuoteEscape(Directories.recordScriptPath)}' --region '${slurpRegion}'`]
             case ScreenshotAction.Action.RecordWithSound:
-                return ["bash", "-c", `${Directories.recordScriptPath} --region '${slurpRegion}' --sound`]
-                break;
+                return ["bash", "-c", `'${StringUtils.shellSingleQuoteEscape(Directories.recordScriptPath)}' --region '${slurpRegion}' --sound`]
             default:
                 console.warn("[Region Selector] Unknown snip action, skipping snip.");
                 return;

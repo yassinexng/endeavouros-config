@@ -11,7 +11,7 @@ from ink_theme_adapter import ADAPTERS
 class ThemeAdapterTest(unittest.TestCase):
     def test_switch_back_and_remove_without_touching_personal_settings(self):
         scripts = Path(__file__).resolve().parent
-        with tempfile.TemporaryDirectory(dir=os.environ['XDG_STATE_HOME']) as temp:
+        with tempfile.TemporaryDirectory(dir=os.environ.get('XDG_STATE_HOME') or None) as temp:
             root = Path(temp)
             personal = root / 'personal.conf'
             personal.write_text('owner settings\n')
