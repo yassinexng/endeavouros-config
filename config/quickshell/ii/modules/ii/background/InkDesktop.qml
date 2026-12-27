@@ -469,11 +469,9 @@ Item {
     }
     InkTelemetry {
         id: monitor
-        visible: !GlobalStates.economize && !GlobalStates.conceal
-        anchors.right: desk.dock.dx < 0 ? undefined : parent.right
-        anchors.left: desk.dock.dx < 0 ? parent.left : undefined
-        anchors.rightMargin: 48*desk.factor; anchors.leftMargin: 48*desk.factor
-        anchors.bottom: parent.bottom; anchors.bottomMargin: 50*desk.factor + (desk.dock.dy < 0 ? desk.dock.zone : 0)
+        visible: !GlobalStates.conceal && GlobalStates.scene !== 'Gaming'
+        x: desk.dock.dx < 0 ? desk.dock.x + 48 * desk.factor : desk.dock.x + desk.dock.width - (width + 48) * desk.factor
+        y: parent.height - (50 * desk.factor + (desk.dock.dy < 0 ? desk.dock.zone : 0) + height * desk.factor)
         scale: desk.factor; transformOrigin: desk.dock.dx < 0 ? Item.BottomLeft : Item.BottomRight
     }
 }

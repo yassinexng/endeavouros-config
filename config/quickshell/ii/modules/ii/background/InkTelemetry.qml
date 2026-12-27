@@ -40,7 +40,7 @@ Rectangle {
     }
     Process {
         id: sampler
-        running: panel.visible && !GlobalStates.suspendSampling && !GlobalStates.economize && !restartSampler.running
+        running: panel.visible && !GlobalStates.suspendSampling && !restartSampler.running
         command: [panel.helper]
         stdout: SplitParser {
             onRead: line => {

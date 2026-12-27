@@ -66,9 +66,14 @@ class Store:
         good = self.state / 'good.json'
         stage = self.state / 'stage.json'
         raw = self.path.read_bytes() if self.path.exists() else b'{}'
-        # A truncated file can leave every Studio control disabled. Recover only
-        # an empty file, never replace a nonempty document that fails validation.
-        if action == 'sync' and not raw.strip():
+        revision = hashlib.sha256(raw).hexdigest()
+        # Preserve malformed text for repair; recover empty or binary-damaged profiles.
+        try:
+            damaged = not raw.strip() or b'\x00' in raw[:4] and not raw.startswith((b'\xff\xfe', b'\xfe\xff'))
+            raw.decode('utf-8')
+        except UnicodeDecodeError:
+            damaged = True
+        if action == 'sync' and damaged:
             for saved in (undo, good):
                 if not saved.is_file():
                     continue
@@ -78,10 +83,11 @@ class Store:
                     continue
                 if self.path.read_bytes() != raw:
                     raise ValueError('Settings changed during recovery')
+                if raw:
+                    atomic(self.state / ('damaged-' + revision + '.bak'), raw)
                 raw = encode(restored)
                 atomic(self.path, raw)
                 break
-        revision = hashlib.sha256(raw).hexdigest()
         if action in ('restore', 'undo', 'recover'):
             if action == 'recover':
                 try:
