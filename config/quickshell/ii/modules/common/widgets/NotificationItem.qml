@@ -121,6 +121,9 @@ Item { // Notification item area
         }
 
         image: notificationObject.image
+        summary: notificationObject.summary
+        appName: notificationObject.appName
+        body: notificationObject.body
         anchors.right: background.left
         anchors.top: background.top
         anchors.rightMargin: 10

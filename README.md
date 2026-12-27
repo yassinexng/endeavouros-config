@@ -1,353 +1,361 @@
-# Inkit — a Hyprland desktop that recolors itself around your wallpaper
+# Ink — a Hyprland desktop that recolors itself around your wallpaper
 
-![Inkit desktop, wallpaper browser and Studio](screenshots/inkit.webp)
+**Hyprland + Quickshell.** A slim workspace rail keeps controls close; the clock, tasks, media player and system monitor live on the wallpaper. Pick an image for the whole desktop, or let the album cover choose one.
 
-Press **Super** to see your workspaces, **Super+D** to search and **Super+,** to open Studio. Move the rail to any edge, choose a sound control style or switch to a quieter scene. Studio saves these preferences under `illogical-impulse` so existing setups keep their settings.
+[Install Ink](#install) · [Screenshots](#screenshots) · [Features](#features) · [Shortcuts](#shortcuts) · [Customize](#customize)
 
-The preview combines repository screenshots with a fresh Studio capture. [View Studio at full size](screenshots/studio.webp).
+![A blue moon reflected behind a row of torii gates, with Ink’s workspace rail, clock, tasks, player and live stats](screenshots/moon.webp)
 
-[Mission Control](#mission-control) · [Studio](#move-the-sidebar-and-mission-control) · [Daily controls](#daily-controls) · [Shortcuts](#shortcuts) · [Install](#quick-start-on-a-new-computer) · [Recovery](#recovery)
-
-## Mission Control
-
-**Tap Super to see your workspaces. Hover a stack to see the individual windows inside it.** You can go straight to a specific window without switching workspaces first and then cycling through apps.
-
-Imagine that one workspace contains Brave and Firefox. Its card might show **Brave · 2**. The icon and thumbnail represent the workspace, and **2 counts all its windows**, including Firefox. It doesn't mean two Brave windows or two browser tabs.
-
-```text
-Workspace strip                 Window picker
-┌─────────────────┐             ┌────────────────────────────────┐
-│  Alacritty · 2  │             │ Brave     Project repository   │
-├─────────────────┤   hover     │                                │
-│  Brave     · 2  │ ──────────► │ Firefox   Documentation        │
-├─────────────────┤             └────────────────────────────────┘
-│  Editor         │                  Click a row to focus it
-└─────────────────┘
-```
-
-### Choose a workspace or an individual window
-
-1. **Tap and release Super.** The overview opens beside the rail. Its cards are ordered by workspace number. A stack behind a thumbnail means there is more than one window to choose from.
-2. **Click the large card** to visit the workspace. This is the fast path when you already know where you want to go.
-3. **For a particular window, pause over the stack.** A second panel opens toward the usable part of the screen. It lists individual previews, app names and window titles. Move into this panel and click the row you want. In the example above, choosing Firefox brings the documentation to the front.
-4. **Cancel with Escape** or tap Super again. You can inspect a stack without committing to a workspace change.
-
-The large preview favors a prominent window. The detail list uses focus history, so recently used windows appear first. A short hover delay prevents stacks from expanding as you pass over them. A brief grace period lets you move the pointer from a card into its picker.
-
-| Input | In Mission Control |
-| --- | --- |
-| Left / Up, Right / Down | Move the workspace selection backward or forward. |
-| Enter | Open the selected workspace. |
-| 1–9, 0 | Jump to a numbered workspace; 0 means workspace 10. |
-| Wheel over the overview or click a page dot | Browse pages when there are more than ten groups. |
-| Hover a stack, then click a window row | Focus that exact window, including a second window of the same app. |
-| Escape | Dismiss the overview. |
-
-**Why the overview sometimes looks different:** The shell can prepare the flight animation on Super press and reveal it on release. With reduced motion, it can show the selector without the flight. If capture takes too long, the selector keeps its keyboard selection. Preview availability also depends on the compositor. Fullscreen apps, special workspaces, recording, Presentation mode and open panels can prevent the overview from opening.
-
-**Where it lives:** [Stage and keyboard handling](config/quickshell/ii/modules/ii/verticalBar/InkStage.qml) · [stacked cards](config/quickshell/ii/modules/ii/verticalBar/InkStageCard.qml) · [individual window picker](config/quickshell/ii/modules/ii/verticalBar/InkStageWindows.qml) · [flight animation](config/quickshell/ii/modules/ii/verticalBar/InkStageFlight.qml).
-
-## Move the sidebar and Mission Control
-
-1. Press **Super+,**. Studio opens with separate **Scenes**, **Sidebar & Mission Control**, **Rail controls**, **Search & motion**, and **Sound** sections. Use **More settings** to reveal the other pages and **Studio only** to return.
-2. Choose **Left**, **Top**, **Right** or **Bottom**. This activates the Inkit rail and saves the edge. Top and bottom use a horizontal layout. Per-display `inkEdge` overrides take priority.
-3. Enable **Mission Control on Super** and tap **Super** to open it from that edge. Turn it off to keep the rail and numbered workspace shortcuts without the overview. Use **Undo position** to restore the previous edge and bar mode. If the rail is hidden, use **Restore rail** or **Ctrl+R** in Studio.
-
-Workspace transitions follow the axis of the focused display's rail. With **Top** or **Bottom**, moving from workspace 2 to 3 brings the next workspace in from the right; moving from 3 to 2 reverses the motion. **Left** and **Right** use vertical travel. Inkit applies the Hyprland workspace animation at runtime, including after a compositor configuration reload. `qs -c ii ipc call inkMotion status` reports the current axis and any application error.
-
-This moves the workspace rail and overview together. The utility sidebars still have their own shortcuts. The configuration key `bar.vertical` selects the Inkit rail even at the top or bottom; `bar.inkEdge` controls its position.
-
-| Studio position | Workspace layout | Window picker opens |
-| --- | --- | --- |
-| Left | Vertical strip on the left | To its right |
-| Right | Vertical strip on the right | To its left |
-| Top | Horizontal strip across the top | Below it |
-| Bottom | Horizontal strip across the bottom | Above it |
-
-![Studio with the four placement controls, scene selector, rail editor and sound options](screenshots/studio.webp)
-
-### Customize a control without editing QML
-
-Under **Rail controls**, choose a zone for Workspaces, Devices, Clock, Music, Power, Volume, Wi-Fi, Bluetooth or Battery. On a vertical rail the zones are **Top / Center / Bottom**. On a horizontal rail they become **Left / Center / Right**. A control at the top therefore moves to the left when you rotate the rail. **Off** removes a button without disabling its service. Select any zone to restore it.
-
-**Add extra Network** creates a second shortcut with a configurable right click. Set it to Bluetooth to control both radios in one spot. **Inspect source** shows the implementation. **Undo** reverses a shortcut or rail visibility edit, while **Undo position** restores the previous edge. See the [module schema](config/quickshell/ii/scripts/ink_schema.py), [example module](config/quickshell/ii/examples/connections-module.json) and [portable theme](config/quickshell/ii/examples/portable-theme.json).
-
-## Daily controls
-
-### Find something without leaving the keyboard
-
-Open **Super+D** or **Super+Space** and start typing. The compact search field expands with results. Enable **Wallpaper clock in search** in Studio if you want the date and wallpaper banner back. Type `>` to switch from normal search to commands.
-
-| Try | Result |
-| --- | --- |
-| `>window firefox` | Match open window titles and activate a result. Use the title of a page or document if the app name isn't in its title. |
-| `>workspace 3` | Find an existing numbered workspace. |
-| `>file notes` | Look for matching entries directly in your home folder. This is a short list, not a recursive disk index. |
-| `>wifi`, `>bluetooth`, `>battery` | Open the corresponding control panel. |
-| `>settings`, `>session` | Open Studio or the session menu. |
-| `>signals` | Browse notification actions grouped by application. Select a specific action or dismissal. |
-| `>dnd` | Toggle Do Not Disturb. The result tells you which state you'll switch to. |
-
-### Desktop tasks and notes
-
-Use the list tabs to separate projects. Select **New list**, enter a name and confirm, then add tasks in the input below the tabs. Click a row once to change its completion state. Double-click the text to edit it in place. Use the trash control to remove a task; **Undo** restores the last removal while available.
-
-If a write fails, **Save failed · Reload** reads the stored list again. The optional assistant accepts a Markdown attachment. Check which provider you have configured before submitting private notes. Normal list editing does not require an AI account.
-
-### Music: from the rail to the desktop player
-
-The small album cover is a control surface. Hover for the title and artist, or use these controls without opening the full player:
-
-| Input on the cover | Action |
-| --- | --- |
-| Left click | Toggle the media popup. |
-| Right click | Play or pause the active player. |
-| Middle click | Skip to the next track. |
-| Scroll | Adjust player volume in five-point steps when supported; otherwise adjust system output. |
-
-On the desktop, click the artwork or expand button below the tasks to enlarge the card. **Pin** keeps it expanded across track changes. The device button cycles players when several MPRIS sources are available. Seek, shuffle, repeat and transport controls depend on the player reporting support.
-
-Open **Lyrics** for the current track. Timed lines follow playback; click one to seek when the player allows it. Plain lyrics remain readable without timing. The lookup uses track metadata and caches results locally. `INK_OFFLINE=1` limits lookups to cached results. Collapse the card to return space to the task list.
-
-### Sound, microphone and on-screen feedback
-
-Select the speaker on the rail. **Studio** is the default segmented slider. Open the style button beside Mixer or in Studio → Sound to switch to **Ink** for a filled track or **Line** for a thin precision slider. The choices collapse after selection. All three use the same PipeWire values. Changing styles doesn't change gain or speaker processing.
-
-- Choose output and microphone independently. Long device lists scroll inside the panel. Adjusting a muted microphone leaves it muted.
-- Expand **Applications** to change an individual playback stream. The shell tracks those mixer rows only while the section is open.
-- **100%** is unity gain, or **0 dB**. The display describes software gain, not room loudness. **Allow >100%** unlocks extra output range up to the configured ceiling. Use **100%** to bring amplified output back down. Closing the panel resets permission to increase gain, not the actual volume.
-- **Clarity / Bypass** appears only when a local speaker-processing hook reports support. Studio's battery, timer and notification sounds are separate switches.
-- Volume feedback sits beside the rail. Brightness appears at the lower center of the focused display. Caps Lock uses a brief compact label.
-
-### Wallpaper picker and adaptive color
-
-Press **Super+W**. In the local grid, use the arrow keys to move and Enter to apply. Press `/` to filter, **Ctrl+L** to focus the path, **Alt+Up** for the parent folder, or **Alt+Left / Right** for history. **Ctrl+V** accepts a copied file URL when available. Escape closes the picker.
-
-Online discovery is separate from local browsing. The wallpaper supplies the shell's base hue. Album sync can temporarily shift the accent during playback. For a consistent palette across different artwork, use the fixed theme. Application themes are separate exports; an app may need to reload its settings before it adopts a new palette.
-
-### Devices, privacy and notifications
-
-**Reply to a message:** On a live notification, select **Reply**, type your message, then press Enter or select **Send**. Escape or **Cancel** discards the draft. The popup stays available while you type. Reply text isn't stored in Inkit's notification history. The same control appears on supported live messages in the notification center.
-
-The sender must offer inline replies through the desktop notification protocol. WhatsApp Web and desktop wrappers differ: if the sender only provides an app action, use its reply action or **Open chat** when offered. Old history entries cannot deliver replies. Incoming popups follow the chosen rail edge, centered along that side. A bottom rail stacks messages upward.
-
-Open **Devices → Set up** first. Pair a phone using the configured helper or connect it over USB, then choose **Check connection**. **Connected** becomes available when a provider reports a reachable device. Phone controls and desktop terminal/SFTP actions are gated separately. A desktop being online does not imply the phone is paired. Pairing, SSH aliases and peer addresses are configured locally.
-
-The notification center groups history by app. Expand a group to read messages and use actions supplied by that app. Do Not Disturb quiets interruptions. Presentation mode also conceals the contents of notification history and hides desktop telemetry. For a deliberate screen share, select Presentation before sharing rather than relying on automatic capture detection.
-
-### Scenes and resource use
-
-| Scene | When to use it |
-| --- | --- |
-| Auto | Follow capture, power saver, game-layer state, configured app/workspace matches, battery and playback, in that order. |
-| Standard | Keep the normal layout instead of following scene changes. System power-saving and accessibility preferences still apply. |
-| Development / Music | Select a named working context or let an assigned workspace or active player select it. These modes retain the usual controls. |
-| Gaming | Suspend background sampling and quiet ordinary notifications. |
-| Focus | Suppress routine interruptions while keeping critical notifications eligible. |
-| Presentation | Conceal notification content and desktop telemetry. |
-| Battery | Reduce background sampling and visual effects. The manual preset also requests reduced motion. |
-
-Run `qs -c ii ipc call inkScene status` to see the active scene, selection reason, sampling state and motion policy. Use `qs -c ii ipc call inkStage status` to inspect overview availability, selection, page and capture state without changing workspace.
-
-### Session menu
-
-Use the power icon for Lock, Sleep, Logout, Shutdown and Reboot. **More** reveals Task Manager, Hibernate, Suspend then hibernate and firmware reboot. Escape closes the menu. Logout and firmware reboot require a second press; shutdown and reboot follow the confirmation preference. Hardware and system policy determine whether sleep states and firmware reboot are available.
-
-The download notice appears only while a `.part` or `.crdownload` file is growing in the configured Downloads directory. A stale partial file or unrelated background request won't trigger it. Downloads that write directly to another path or preallocate their entire file may not be detected.
-
-### What's new in Inkit
-
-| Area | What to try |
-| --- | --- |
-| Studio | Add or remove the Network shortcut, move it between the center and end, change its right-click action, inspect its source and undo a rail edit. Toggle reduced motion, the search clock and sound events. |
-| Scenes | Choose Auto, Standard, Development, Gaming, Music, Focus, Presentation or Battery. Gaming pauses telemetry, Presentation hides notification content, and Battery reduces background work. Inspect the current decision with `qs -c ii ipc call inkScene status`. |
-| Search and notifications | Press **Super+D** and type `>` for commands. Filter with `>window`, `>workspace`, `>file` or `>signals`; use `>dnd` for quiet mode. Recording and presentation modes hide notification details. |
-| Sound | Choose Ink, Line or Studio sliders. See percent and software gain in dB, switch inputs and outputs, adjust application streams and optionally allow up to 150% output subject to protection settings. Extra gain can clip. Speaker processing requires a local hook. |
-| Desktop and music | Manage named task lists and edit tasks in place. Select the cover to expand the player under the tasks, pin it through track changes, seek, cycle players or follow timed lyrics when available. |
-| Devices | Start with **Set up**. Connected phone and desktop controls appear only when the corresponding provider reports a connection. Local pairing and desktop helpers are optional. |
-| Quick feedback | Volume appears beside the rail, brightness near the bottom center and Caps Lock in a compact indicator. Opening another rail panel dismisses Session. |
-| Session | Use the labeled power controls or **More** for advanced actions. The download warning looks for growing browser partial files, not stale files or unrelated commands. |
-| Themes and wallpaper | Use the wallpaper preview, shared color roles and optional theme adapters. The scripts under `config/quickshell/ii/scripts/` include paired apply and revert tools for theme exports and the opt-in AC policy. |
-| Portability | The host diagnostic checks available tools and services. Optional update counts use Arch `checkupdates`, APT, DNF or Zypper. Backend support does not imply a tested desktop install on every distribution. |
-
-### Recovery
-
-- **Settings:** From `config/quickshell/ii`, run `python3 scripts/ink_settings.py checkpoint` before experimenting. Use `python3 scripts/ink_settings.py undo` for the last settings write or `python3 scripts/ink_settings.py restore` for the checkpoint. Save a separate copy of existing personal configuration before upgrading.
-- **Repository:** `rollback/inkit-a75500d` marks the pre-release tree. To inspect it without replacing local edits, run `git fetch origin --tags` and `git worktree add --detach ../inkit-previous rollback/inkit-a75500d`. To reverse this release on a shared branch, use `git revert <release-commit>` from a clean checkout.
-- **Installed files:** Git rollback does not change the running desktop. Restore your saved settings and the previous shell files separately. The shell-only installer below targets a fresh profile.
-
-### Try the shell safely
-
-Run `python3 config/quickshell/ii/scripts/ink_system.py doctor` for host checks. For a shell-only dry run with a fresh profile, use `python3 config/quickshell/ii/scripts/apply-arch.py --installer "$PWD" --dry-run`. The installer uses a committed revision and refuses to replace an existing `ii` directory. `scripts/revert-arch.sh` inside the shell source archives a marked deployment as `ii.removed` and preserves settings.
-
-For session-menu testing set `INK_SESSION_ACTIONS=0` before launching the test shell. Set `INK_OFFLINE=1` to restrict lyric lookup to the local cache. The download warning watches growing `.part` and `.crdownload` files in the configured download folder.
-
-**Hyprland + Quickshell**, tuned for a calm, fast daily desktop. A slim workspace rail keeps controls close; the clock, tasks, media player and system monitor live on the wallpaper. Pick an image and the whole shell follows its dominant color.
-
-![Moonlit torii wallpaper with the Ink desktop widgets](screenshots/moon.webp)
-
-- **92 wallpapers** — 18 Ink prints plus a curated Wallhaven collection
-- **Adaptive color** — rail, sidebar and cards derive from the active image's dominant hue
-- **Wallhaven built in** — search, preview and apply online wallpapers with Super+W
-- **Animated workspace flights** — windows glide between workspaces, with reduced-motion support
-- **One-command setup** — clone, run `./initiate.sh`, log into Hyprland
+- **Super+W** — search Wallhaven by color, preview a landscape and keep it locally.
+- **Tap Super** — fly out to your workspaces. Hover a stack to pick one window.
+- **Super+,** — move the rail to any edge and tune the gaps, corners and borders live in Studio.
+- **Super+R** — resize by a few pixels or jump straight to half a screen.
+- **Super+T** — add a task to a Markdown list right on the wallpaper.
+- **[One-command setup](#install)** — clone, run `./initiate.sh`, log into Hyprland.
 
 ## Screenshots
 
-![Red mountain lake wallpaper with the sidebar tinted to match](screenshots/red.webp)
+![Red light on a mountain lake, with the rail, music player and process list tinted burgundy](screenshots/red.webp)
 
 <details>
-<summary><strong>Wallpaper picker</strong> · Super + W</summary>
+<summary><strong>Wallpaper picker</strong> · Super+W</summary>
 
-Browse the local Ink collection or search Wallhaven. **Similar tones** finds images in the same palette as the selected one; **Match desktop** searches around your current sidebar color.
+Browse local files or search Wallhaven. **Similar tones** finds images in the same palette as the selected one. **Match desktop** starts from your current wallpaper color.
 
-![Wallpaper picker showing the local Ink collection](screenshots/wallpapers.webp)
+![Local Ink folder in the wallpaper picker, with a grid of landscapes, a highlighted cabin and a Wallhaven shortcut](screenshots/wallpapers.webp)
+
+</details>
+
+<details>
+<summary><strong>Album wallpaper</strong> · Media Player</summary>
+
+Open the media player from the rail and turn on **Album wallpaper**. While music plays, Ink samples the cover art, tints the shell and picks the closest color match from your wallpaper collection.
+
+![One Spotify player showing the Grace album cover and playback controls, with Album wallpaper switched on over a blue mountain landscape](screenshots/album-toggle.webp)
+
+</details>
+
+<details>
+<summary><strong>Inkit Studio</strong> · Super+,</summary>
+
+![Studio with Auto selected, Mission Control enabled, the rail on the left and controls for placement, search and motion](screenshots/studio.webp)
+
+![Animated tour of the moonlit desktop, wallpaper browser and Studio preferences](screenshots/inkit.webp)
 
 </details>
 
 ## Features
 
-### Workspace & windows
+### Wallpaper, color and music
 
-- Vertical rail with workspaces 1–10, mouse-wheel switching and **Linux Mission Control** — an animated overview that flies between workspaces with live window previews
-- Tiling with rounded corners, soft borders and blur; floating/scratchpad windows on demand
-- Optional game layer (Super+G) when `~/Documents/gamelayer.py` is present
+- **Adaptive color.** Ink samples the most frequent color in the active image, including per-workspace overrides. Choose a fixed palette, wallpaper color or a dynamic accent that follows the song.
+- **Album wallpaper.** Ink looks past near-black cover backgrounds and matches local `.jpg` and `.png` files in `Pictures/Ink` and `Pictures/Wallpapers`. Pause to return to the wallpaper’s colors. The chosen wallpaper stays in place.
+- **Window borders.** The focused window gets the full accent; other windows get a quieter version. Turn off **Borders follow the music** to keep them tied to the wallpaper.
+- **Now playing.** Click the rail cover for the player, right-click to pause or resume, middle-click to skip, or scroll for volume. Expand the desktop player, pin it across tracks or switch MPRIS players.
 
-### Rail & popups
+<details>
+<summary>Local files, Wallhaven, lyrics and cover privacy</summary>
 
-Everything opens from the rail, one tap away:
+- **Picker:** small previews are made once in the background, so large folders open quickly. Use arrows and Enter, `/` to filter, Ctrl+L for the path, Alt+Up for the parent folder and Alt+Left/Right for history. Ctrl+V accepts a copied file URL. Mark favorites, pick at random or use the system file dialog.
+- **Wallhaven:** paged search and previews, general category, SFW, 16:9, 1080p or higher. **Save & apply** writes a JPEG to `Pictures/Ink`. No API key needed. Super+Shift+W cycles that folder’s JPEGs.
+- **Backgrounds:** set `background.workspaceWallpapers` in workspace order. Empty entries use the main image. Video wallpapers use `mpvpaper` and FFmpeg; the thumbnail supplies the palette.
+- **Playback:** seek, shuffle, repeat and transport controls depend on the player. Open **Lyrics** for plain or timed lines. Click a timed line to seek. SongRec can identify music from the launcher.
+- **Network:** lyric lookup sends track information to LRCLIB. Set `INK_OFFLINE=1` for cached lyrics only. Ink’s palette fetcher keeps up to 16 covers in `quickshell/ink-covers` under the XDG cache directory.
+- Set `INK_REMOTE_ART=0` before Quickshell starts to disable that fetcher. Players and widgets may still load artwork URLs directly. Weather, lyrics and Wallhaven have separate network access.
 
-- **Calendar** with month view · **Media** with lyrics panel · **Volume mixer**
-- **Wi-Fi** and **Bluetooth** panels with live network/device lists
-- **Battery** history and drain estimate · **Notifications** center with grouped history
-- **Devices** — phone connection status over USB/Wi-Fi/Tailscale (optional local config)
-- **Resources** — CPU, GPU, memory, temperatures, disk and top processes
+</details>
 
-### Desktop widgets
+### Workspaces and windows
 
-- Large clock with date, weather and uptime
-- **Tasks** checklist (Super+T) with quick-add; optional local AI suggestions
-- Now-playing card with album art, seek and playback controls
-- Live system monitor: CPU/GPU/RAM/temperature, network rate and top processes
-- Privacy pill — microphone, camera and Bluetooth start muted/off by default
+- **Mission Control (Stage):** tap and release Super. Pick a workspace or hover a stack for individual previews, app names and titles in recent-focus order. The badge counts the whole stack, even when it contains different apps.
+- **Keyboard:** move with the arrows, press Enter to visit, use 1–9 or 0 to jump, or Escape to cancel. Scroll or use the dots to page through groups. Workspace transitions follow the rail’s axis.
+- **Grid overview:** Super+Tab or Alt+Tab shows the workspace grid. Focus or close a window, or drag it to another workspace.
+- **Tiling:** switch between dwindle and master, float, pseudo-tile, pin, or tuck windows into a special workspace. The scratchpad terminal has its own workspace. Ink centers common dialogs and supports terminal swallowing.
+- **Resize:** drag a border or Super+right-drag from anywhere in the window. Use Super+Ctrl+arrows for a quick nudge, or [resize mode](#shortcuts) for fine, large and fractional steps.
+- **Touchpad:** swipe horizontally with three fingers for workspaces, vertically for search, or up with four for the special workspace.
+- **Displays:** Hyprland picks the preferred mode for newly connected monitors. A pointer helper centers the cursor in a newly opened active window if it’s outside the window.
 
-### Side panels
+### Rail and sidebars
 
-- **Left:** system dashboard, translator, AI chat (bring your own endpoint), GIF/anime search
-- **Right:** calendar, to-do, pomodoro & stopwatch timers, quick settings and sliders, media widget, volume mixer, Wi-Fi/Bluetooth device lists, night light
+The slim rail marks occupied workspaces. Click a number or roll the wheel to switch. Hover **Devices** to reveal camera, microphone and connection controls; click to keep them open.
 
-### Wallpaper & color
+<details>
+<summary>Calendar, media, sound, Wi-Fi, Bluetooth, battery, devices, notifications and power</summary>
 
-- 92 bundled 16:9 landscapes in `~/Pictures/Ink`; per-workspace wallpapers supported
-- Wallhaven search (public SFW general category, 1080p+) with palette matching; saved copies stay local
-- The most frequent color of each image drives the rail, sidebars and cards; inspect it with `qs -c ii ipc call inkFx palette`
-- While music plays, the accent follows the album cover instead (skipping near-black backgrounds), and the wallpaper itself swaps to the closest color match in your collection; both return to normal on pause. Toggle it in the media popup (**Album wallpaper**):
+- **Clock → Calendar:** browse months and ISO week numbers. The sidebar calendar also marks events from a local iCalendar file or configured feed.
+- **Music → Media Player:** artwork, progress, playback, lyrics and album matching. A separate media view is available with `qs -c ii ipc call mediaControls toggle`.
+- **Volume → Mixer:** select PipeWire output and microphone independently, mute either and expand **Applications** for individual streams. Scroll the sound or radio buttons for volume; middle-click for the mixer.
+- **Gain:** 100% is 0 dB of software gain. **Allow >100%** permits up to 150% subject to protection settings. Extra gain can clip. Closing the panel resets permission, not volume. Use **100%** to bring it down. **Clarity / Bypass** needs a local speaker hook.
+- **Wi-Fi:** scan, connect, update passwords, reconnect, disconnect or forget a network. See signal, address, rate and security. The Proton VPN control and login connector expect a NetworkManager profile named `proton`.
+- **Bluetooth:** power, scan, pair, connect, disconnect, forget and see device battery levels when reported.
+- **Battery & Power:** charge history, time remaining or time to full, wattage, health and Saver, Balanced or Performance profiles. Configure low-battery alerts and optional automatic suspend.
+- **Devices → Set up:** check USB, Wi-Fi or Tailscale, pair a phone or configure its hotspot. The **Connected** view enables phone mirroring and desktop SSH/SFTP independently. See [local requirements](#notes).
+- **Notifications:** popups follow the rail edge. Type `>notifications` in search for grouped history, actions, Do Not Disturb and clear-all. **Power** opens the [session menu](#lock-and-session).
 
-![Media popup with the Album wallpaper toggle switched on](screenshots/album-toggle.webp)
-- Matugen templates recolor terminal, GTK and lock-screen themes from the same image
+</details>
 
-### System & everyday tools
+- **Right · Super+A or Super+N:** control center with media, notifications, calendar, to-do, Pomodoro and stopwatch. Edit quick toggles, switch between classic and Android-style layouts, or enable volume, mic and brightness sliders.
+- **Left · `>left` in search:** pin or detach the system dashboard with CPU, memory, disk and shortcuts for a terminal, Btop and a snip. Optional tabs include translation, chat with a configured provider and anime image search.
+- **On-screen displays:** see volume beside the rail, brightness near the bottom of the focused display and a brief Caps Lock label. Other indicators cover microphone, gamma, keyboard layout and power profile.
 
-- Clipboard history · launcher & app search · screenshots, region select and on-screen OCR translation
-- On-screen display for volume, brightness and lock keys · lock screen with blur
-- Session screen (lock, logout, reboot, shutdown) · Polkit agent · system tray
-- Update checks, idle/lock timers, night light, power profiles and battery warnings
-- Keyring integration and a first-run welcome screen
+<details>
+<summary>Quick controls, tray and alternate layouts</summary>
 
-### Privacy & performance
+- Add sound, mic, Wi-Fi, Bluetooth, notifications, power profiles, idle inhibition, night light, anti-flash, light/dark mode, screen snipping, on-screen keyboard or game mode. Optional integrations include EasyEffects, Cloudflare WARP, Hyprpicker and SongRec.
+- The alternate standard bar includes an active-window display, keyboard layout, tray with pinning and filtering, weather, resource popup with memory and swap, and mic, camera and sharing indicators. Enable the separate app dock if you want it.
+- The optional `waffle` panel family has its own Start menu, task view, action center, notification center, screen snip and session controls. Ink uses `ii` by default.
 
-- No device identifiers, addresses or credentials in this repo — phone/network specifics come from your local config or environment variables (below)
-- **Privacy guard** (`bin/ink-privacy-guard`): git pre-commit/pre-push hooks scan for personal identifiers before anything is committed or pushed (your local denylist lives in `~/.config/ink/privacy-denylist.txt`, never committed)
-- The rail, sidebar, desktop and theme share the active cover and playback clock. Remote covers are cached privately under `$XDG_CACHE_HOME/quickshell/ink-covers` (default `~/.cache`, up to 16 covers). Set `INK_REMOTE_ART=0` in the Quickshell environment before starting it for local covers only. This setting does not disable other online features such as lyrics, weather or Wallhaven.
-- Reduced-motion mode flattens animations; background effects yield on battery and fullscreen
+</details>
+
+### Search, tasks and messages
+
+- **Launcher · Super+D or Super+Space:** fuzzy app search, app actions, calculator (`=`), shell commands (`$`) and web search (`?`). Use `/` for actions, including your own scripts. Try `/todo Buy coffee`.
+- **Commands:** `>window` finds titles, `>workspace` finds workspaces and `>file` searches the top level of your account folder. `>signals` lists notification actions. `>dnd` toggles Do Not Disturb. Jump to a panel with `>wifi`, `>bluetooth`, `>battery`, `>calendar`, `>settings` or `>session`.
+- **Clipboard and emoji:** search text and image history with `;`, copy or delete an entry, batch-paste with `/superpaste` or clear history with `/wipeclipboard`. Find emoji by name with `:`. The cheatsheet reads live Hyprland bindings and has a periodic table too.
+- **Desktop:** a large clock, date, weather, uptime and kernel version sit above named Markdown task lists. Click to check off, double-click to edit, undo a deletion or reload after a failed save. Lists live in `Notes/today.md` and `Notes/Lists`. Optional local suggestions can use a Markdown attachment. Quick entry needs PyQt6.
+- **Notepad:** the overlay autosaves notes and turns list items into copyable bullets. Super+Shift+N opens a separate LAN scratchpad in Brave when configured.
+- **Inline reply:** on a supported live notification, choose **Reply**, type and press Enter or **Send**. Escape or **Cancel** discards the draft. The popup stays open as you type. Old history cannot send replies; use **Open chat** when offered.
+
+<details>
+<summary>WhatsApp Web reply · optional Brave extension</summary>
+
+1. Open `brave://extensions`, enable **Developer mode**, select **Load unpacked** and choose [whatsapp-reply](whatsapp-reply/) by hand.
+2. Reload WhatsApp Web, sign in and allow desktop notifications in both WhatsApp and Brave. Use Ink or another notification daemon with inline reply support.
+3. Keep the original tab open. Click a notification to open the chat or choose **Reply**. Extension options control the dark look, reduced motion and desktop replies.
+
+**Tested with simulated chats only. A Send click does not confirm delivery.** A reload, wrong chat, existing draft or nine-second timeout can block sending. **Not sent** keeps the text and gives the reason. Check the composer before retrying; identical names can’t distinguish people.
+
+Some notifications need a unique visible chat row. Worker notifications can bypass the extension, and page changes can break replies. The extension saves settings only; desktop history may retain message text. See [setup, limitations and removal](whatsapp-reply/README.md).
+
+</details>
+
+### Capture, OCR and translation
+
+- **Quick screenshot:** freeze the screen before selecting a region, window or full screen. The result goes to the clipboard as a PNG.
+- **Region selector:** `qs -c ii ipc call region screenshot` opens the shell snipper with target hints, rectangle or circle selection and optional Satty or Swappy annotation. Replace `screenshot` with `ocr` for local Tesseract text, `record` or `recordWithSound` for `wf-recorder`.
+- **Translation:** the left sidebar translates typed text with `trans`. `qs -c ii ipc call screenTranslator translate` overlays translations on the screen. **This uploads a screenshot to Google Cloud and requires a service account key.** The `region search` action also uploads the selection for Google Lens.
+
+### Gaming, stats and privacy
+
+- **Stats panel:** CPU, GPU, RAM, temperature, free disk space, network rates and a traffic graph. See top processes with PID and resource use. **End process** asks for confirmation and checks ownership, protected processes and start time. GPU and sensor data depend on hardware.
+- **Overlay:** run `qs -c ii ipc call overlay toggle` for movable, pinnable widgets: crosshair, MangoHud FPS limiter, floating reference image, recorder, resource graphs, mixer and notes. Pinned widgets can pass clicks through.
+- **Privacy view:** locking, detected capture or **Presentation** hides grouped notification contents and suppresses new popups. History can still be saved. Before sharing, select Presentation and check what’s visible: detection can miss a capture, and desktop tasks and stats can remain on screen.
+
+<details>
+<summary>Scenes, game controls and background work</summary>
+
+- **Auto** checks capture, power saver, the optional game layer, configured app and workspace matches, battery and playback, in that order. **Standard** keeps the normal layout. **Development** and **Music** name the workspace and playback contexts.
+- **Focus** and **Gaming** quiet ordinary notifications. Critical messages remain eligible unless another rule blocks them. **Gaming**, **Presentation** and **Battery** slow background checks. Selecting these three manually also requests reduced motion.
+- **Fullscreen, lock or a detected game layer** pause desktop stats sampling. The game layer hides the panel. Choosing Gaming alone slows checks but leaves the desktop sampler running.
+- **Game mode** in quick settings requests a gapless layout without shadows, rounding, blur or animations and allows tearing. Hardware **G-Mode** is separate: its performance profile hides the rail and requests direct scanout, zero gaps and no blur or animations. Leaving it reloads Hyprland and reopens the rail.
+- **Effects:** birds, stars, weather, moving artwork, card tilt and a spinning globe yield to activity, idle, low charge, fullscreen or recording. Some require an empty workspace, one display and a reporting battery. Workspace drift, mountain layers and the media ring have their own switches.
+
+On the author’s laptop, background processes started by the shell fell from about 11 to about 0.6 per second. The shell idles near 1% CPU on that laptop.
+
+</details>
+
+### Lock and session
+
+- **Lock:** blurred wallpaper, PAM password, optional fingerprint unlock, unread count and media controls. Hyprlock is an alternative. Hypridle can dim, lock, turn displays off and suspend, honoring D-Bus inhibitors.
+- **Session:** Lock, Sleep, Logout, Shutdown and Reboot. **More** adds Task Manager, Hibernate, Suspend then hibernate and firmware reboot. Sleep states and firmware access depend on hardware and policy.
+- **Warnings:** logout and firmware reboot require confirmation; shutdown and reboot follow your preference. Ink checks for package activity and growing `.part` or `.crdownload` files in Downloads. Preallocated files and downloads elsewhere can escape detection.
 
 ## Shortcuts
 
+From [hyprland.lua](config/hypr/hyprland.lua#L273). **Super** is the Windows key. Either Super key works for Stage. `0` means workspace 10.
+
 | Keys | Action |
 |---|---|
-| Super+Q / Super+E | Terminal / files |
-| Super+D, Super+Space | Launcher |
-| Super+B / Super+C / Super+V | Browser / close / float window |
-| Super+T | Tasks |
-| Super+A, Super+N | Right sidebar |
-| Super | Mission Control |
-| Super+, · Super+/ | Studio and shell settings · cheatsheet |
-| Super+W · Super+Shift+W | Wallpaper picker · next wallpaper |
-| Super+S, Print | Screenshot |
-| Super+1…0 | Workspaces 1–10 |
-| F8 / F9 | Power profile / game mode (hardware permitting) |
+| `Super` | Tap and release for Stage |
+| `Super+Tab` / `Alt+Tab` | Workspace grid |
+| `Super+D` / `Super+Space` | Launcher |
+| `Super+A` / `Super+N` | Right sidebar |
+| `Super+,` / `Super+/` | Studio / cheatsheet |
+| `Super+W` / `Super+Shift+W` | Wallpaper picker / next Ink JPEG |
+| `Super+Shift+D` | Toggle light/dark theme |
+| `Super+Shift+V` / `Super+.` | Clipboard history / emoji picker |
+| `Super+Q` / `Super+E` / `Super+B` | Alacritty / Dolphin / Brave |
+| `Super+T` / `Super+Shift+N` | Quick task / LAN notepad |
+| `Super+Shift+Return` | Scratchpad terminal |
+| `Super+1…0` / `Super+Shift+1…0` | Visit workspace / move window there |
+| `Super+WheelDown` / `Super+WheelUp` | Next / previous existing workspace |
+| `Super+grave` / `Super+Shift+grave` | Toggle special workspace / move window there |
+| `Super+arrows` | Focus in that direction |
+| `Super+C` / `Super+V` / `Super+P` | Close / float / pseudo-tile |
+| `Super+Shift+T` / `Super+Shift+L` | Pin window / switch layout |
+| `Super+left-drag` / `Super+right-drag` | Move / resize |
+| `Super+Ctrl+arrows` / `Super+R` | Resize one step / enter resize mode |
+| `Super+Shift+G` | Enter look mode |
+| `Super+S` / `Print` / `F10` | Copy a selected region |
+| `Super+Shift+S` | Enter screenshot mode |
+| `Super+Shift+P` / `Super+Shift+R` | Session menu / restart Quickshell |
 
-Full list: `config/hypr/hyprland.lua`.
+<details>
+<summary>Resize, look and screenshot modes</summary>
 
-## Quick start on a new computer
+Release the opening chord, then use the keys below. The resize step starts at 10 px; change it in **Studio → Windows**.
+
+| Mode | Keys | Action |
+|---|---|---|
+| Resize | `Left` / `Right` / `Up` / `Down` | Narrow / widen / shorten / lengthen |
+| Resize | `H` / `L` / `K` / `J` | Same directions; hold to repeat |
+| Resize | `Shift+arrows` / `Shift+HJKL` | Fine: quarter step, rounded to pixels |
+| Resize | `Ctrl+arrows` / `Ctrl+HJKL` | Large: four steps |
+| Resize | `1` / `2` / `3` | Target ⅓ / ½ / ⅔ of the monitor width |
+| Resize | `E` | Equalize the split |
+| Resize | `Return` / `Escape` | Leave resize mode |
+| Look | `H` / `L` | Decrease / increase gaps |
+| Look | `J` / `K` | Decrease / increase opacity |
+| Look | `R` / `Escape` | Reset appearance / leave look mode |
+| Screenshot | `R` / `W` / `S` | Region / active window / full screen |
+| Screenshot | `Escape` | Leave screenshot mode |
+
+</details>
+
+<details>
+<summary>Device, game, network and phone keys</summary>
+
+| Keys | Action |
+|---|---|
+| `F4` / `XF86AudioPlay` / `XF86AudioPause` | Play or pause |
+| `XF86AudioPrev` / `XF86AudioNext` | Previous / next track |
+| `XF86AudioLowerVolume` / `XF86AudioRaiseVolume` / `XF86AudioMute` | Volume down / up / mute output |
+| `Super+Shift+M` / `XF86AudioMicMute` | Toggle microphone mute |
+| `Super+Shift+C` | Toggle camera hardware switch |
+| `F5` / `Super+Alt+F10` / `XF86KbdLightOnOff` | Toggle keyboard backlight |
+| `F6` / `XF86MonBrightnessDown` | Brightness down |
+| `F7` / `XF86MonBrightnessUp` | Brightness up |
+| `F8` / `XF86Display` | Toggle virtual display |
+| `Super+F8` | Switch Balanced / Performance |
+| `Super+F9` / `XF86PerformanceMode` | Toggle hardware G-Mode |
+| `Super+G` | Game layer menu, bound only if `Documents/gamelayer.py` exists |
+| `XF86Calculator` / `XF86Launch1` | Open `qalc` in Kitty |
+| `Caps_Lock` | Refresh the Caps Lock indicator without consuming the key |
+| `Super+F11` / `Super+F12` | Home network status / open home share |
+| `Super+Alt+P` | Open, focus or toggle the phone workspace |
+| `Super+Alt+V` / `Super+Alt+Shift+V` | Paste / share clipboard to phone |
+| `Ctrl+V` / `Return` | Smart paste / chat Enter only in the focused real PhoneBridge mirror |
+
+</details>
+
+## Install
+
+Use a regular desktop account with a systemd user session. **Back up your personal configuration first.** Setup replaces entire configuration directories and installs user commands, including `qs` and `spotify`. At login, Hyprland tries to mute the mic, switch off Bluetooth and disable the camera. The camera needs a hardware helper.
+
+Copy the clone URL from **Code** and substitute it for `REPOSITORY_URL`:
 
 ```bash
-git clone https://github.com/<your-username>/endeavouros-config.git ~/endeavouros-config
-cd ~/endeavouros-config
+git clone REPOSITORY_URL endeavouros-config
+cd endeavouros-config
 ./initiate.sh
 ```
 
-Run as your regular user and confirm the prompts. Replaced files are backed up to `~/.config-backups/`. From GNOME/KDE, log out and select **Hyprland** at the login screen.
+Confirm the prompts. If you’re already in Hyprland, setup reloads it and restarts Quickshell. From GNOME or KDE, log out and select **Hyprland** at the login screen. Press **Super+W** to choose your first wallpaper.
 
-- `./initiate.sh --dry-run` — preview without changes
-- `./initiate.sh --no-packages` — reuse already-installed dependencies
-- `./install.sh` — component selector (TUI) for Arch users
+**Bring your own images or use Wallhaven.** A first-run wallpaper is included. The collection pictured above isn’t bundled in this checkout.
 
-Package detection covers Arch derivatives, Ubuntu/Debian, Fedora and openSUSE. Requirements: systemd session, Lua-capable Hyprland (tested on 0.57), Quickshell with Qt 6, ImageMagick 7. If core packages are missing from your enabled repositories, setup stops before touching configs and lists what to install — see the [Hyprland installation guide](https://wiki.hypr.land/Getting-Started/Installation/) and [Quickshell downloads](https://quickshell.org/docs/guide/install-setup/). Update anytime with `git pull` and `./initiate.sh`.
+- `./initiate.sh --dry-run` — preview package candidates without changes. Run this instead of the last line to look first.
+- `./initiate.sh --no-packages` — reuse installed dependencies. Both options need Python 3.
+- **Update:** run `git pull` and `./initiate.sh` again from the checkout.
 
-## What's installed
+<details>
+<summary>Requirements, package managers and the Arch component selector</summary>
 
-| Component | Target |
+- Setup detects Arch derivatives, Ubuntu/Debian, Fedora and openSUSE. Package availability varies. Use `sudo` or `doas` for the package manager; don’t run the installer as root.
+- The guided installer checks for Lua-capable [Hyprland](https://wiki.hypr.land/Getting-Started/Installation/) 0.55+ (tested on 0.57), `hyprctl`, [Quickshell](https://quickshell.org/docs/guide/install-setup/) with Qt 6, `systemctl`, `jq`, ImageMagick 7, Alacritty, Pillow and `psutil` for system Python. It validates the Lua config before replacing desktop files.
+- Missing requirements? Install the listed tools for your release and rerun setup. Package installation happens **before** validation. Package detection doesn’t mean every distribution has been tested.
+- **Arch:** `./install.sh` opens the component selector in a terminal. Without a terminal it **applies** saved or default choices. Use `./install.sh --list` for components, `./install.sh --check` for drift and `./install.sh --apply --preset minimal --dry-run` to preview the minimal selection. The selector can save choices even on a dry run.
+- Optional AUR packages need `yay` or `paru`. GRUB and SDDM themes are manual. The Spotify ad-block option is off by default. The Arch selector lists Spotify desktop launchers separately.
+
+</details>
+
+<details>
+<summary>What gets replaced and how to roll back</summary>
+
+The installer moves replaced targets into `.config-backups/dots_<timestamp>/`, preserving their relative paths. Keep the printed location. It seeds `.config/illogical-impulse/config.json` only if absent and skips existing wallpaper files.
+
+- **Manual recovery:** log out of Hyprland, set aside the replacement files and move the saved files or directories back to their original relative locations. Review newly added files, enabled user units and packages separately. A failed run can leave partial changes; there’s no automatic rollback.
+- **Settings only:** from `config/quickshell/ii`, run `python3 scripts/ink_settings.py checkpoint` before editing. Use `python3 scripts/ink_settings.py undo` for the previous write or `python3 scripts/ink_settings.py restore` for the checkpoint.
+- **Shell only, fresh profile:** from the repository root, `python3 config/quickshell/ii/scripts/apply-arch.py --installer "$PWD" --dry-run` checks a committed revision and refuses an existing `ii` directory. Replace `--dry-run` with `--apply` to install. The matching `revert-arch.sh` archives only a marked deployment as `ii.removed` and preserves settings.
+
+</details>
+
+## Customize
+
+Open **Inkit Studio** with **Super+,**. Choose **More settings** for fonts, language, time, screen corners, bar and dock, wallpaper, weather, save paths, search prefixes, notifications, lock and work-safety filters.
+
+- **Windows:** set border width, rounding, inner and outer gaps, resize step and border grab area. Pick Calm, Normal or Fast animation speed, toggle **Borders follow the music**, or reset the section.
+- **Sidebar & Mission Control:** choose left, top, right or bottom, undo the move or disable Stage on Super. Per-display `inkEdge` overrides win. Top and bottom use horizontal travel.
+- **Rail controls:** move each button between three zones or turn it off. Add an extra Network shortcut, assign Bluetooth or the sidebar to right-click, inspect its source or undo the edit. Restore a hidden rail with Ctrl+R in Studio.
+- **Search & motion:** show the wallpaper clock in search or reduce motion. **Sound:** preview Studio, Ink or Line sliders and toggle battery, Pomodoro and notification sounds separately.
+- **Accessibility:** keyboard navigation, labeled controls, focus rings, adjustable fonts and cheatsheet sizes, night light and an anti-flash shader. Open the on-screen keyboard with `qs -c ii ipc call osk toggle` (requires `ydotool`).
+
+<details>
+<summary>Live controls, themes and diagnostics</summary>
+
+```bash
+qs -c ii ipc call inkFx palette
+qs -c ii ipc call inkFx theme wallpaper
+qs -c ii ipc call inkFx set flight false
+qs -c ii ipc call inkScene status
+qs -c ii ipc call inkStage status
+qs -c ii ipc call inkMotion status
+python3 config/quickshell/ii/scripts/ink_system.py doctor
+```
+
+- `inkFx theme` accepts `dynamic`, `wallpaper` or `fixed`. Set `flight` back to `true` for Stage flights. **Reduce motion** or `HUD_REDUCE_MOTION=1` shortens shell animations and disables decorative effects. Stage flights and Hyprland animations have separate controls.
+- Matugen templates cover Alacritty, Kitty, GTK, Hyprlock, Fuzzel, Wofi and Micro. Ink JPEGs take a direct path that skips app exports. Apps may need a reload. The [shell scripts](config/quickshell/ii/scripts/) include paired apply/revert tools for theme fragments and an opt-in AC idle performance hold.
+- See the [portable theme](config/quickshell/ii/examples/portable-theme.json), [Network module](config/quickshell/ii/examples/connections-module.json) and [settings schema](config/quickshell/ii/scripts/ink_schema.py). Use `INK_SESSION_ACTIONS=0` before starting a test shell to preview session actions.
+
+</details>
+
+## Structure
+
+| Source | What it supplies |
 |---|---|
-| Native packages (missing only) | your distro's package manager |
-| Hyprland config | `~/.config/hypr/` |
-| Quickshell `ii` shell | `~/.config/quickshell/ii/` |
-| Visual settings (seeded if absent) | `~/.config/illogical-impulse/config.json` |
-| HUD tokens + generator | `~/.config/hud/` |
-| Matugen templates | `~/.config/matugen/` |
-| Terminal/GTK themes | `~/.config/{alacritty,kitty,gtk-3.0,gtk-4.0}/` |
-| Helper scripts + `qs` launcher | `~/.local/bin/` |
-| systemd user units | `~/.config/systemd/user/` |
-| 92 wallpapers | `~/Pictures/Ink/` |
-| Material Symbols font | `~/.local/share/fonts/` |
+| [initiate.sh](initiate.sh) · [install.sh](install.sh) · [tui](tui/) · [packages](packages/) | Guided setup, Arch selector, package lists and backup logic |
+| [config/hypr](config/hypr/) | Live `hyprland.lua`, idle and lock settings, HUD tokens |
+| [config/quickshell/ii](config/quickshell/ii/) | Shell, Studio, panel families, modules, services and scripts |
+| [config/illogical-impulse](config/illogical-impulse/) | Initial visual settings |
+| [HUD](config/hud/) · [Matugen](config/matugen/) · [fonts](fonts/) | Token generator, theme templates and Material Symbols Rounded (Apache-2.0) |
+| [Alacritty](config/alacritty/) · [Kitty](config/kitty/) · [GTK 3](config/gtk-3.0/) · [GTK 4](config/gtk-4.0/) | Terminal and toolkit configuration |
+| [bin](bin/) · [systemd](systemd/) | User commands, `qs` launcher, services and timers |
+| [applications](applications/) · [Spicetify](config/spicetify/) · [WhatsApp Reply](whatsapp-reply/) | Spotify launchers, optional styling and extensions |
 
-Optional and off by default: AUR packages (`packages/aur-optional.txt`), Spotify/Spicetify adblock, GRUB/SDDM themes (manual instructions only).
+## Notes
 
-## Repository layout
+- **Startup:** the launcher waits for Wayland, prefers a local `quickshell.bin`, then tries system Quickshell binaries. Setup enables Quickshell and an available Hypridle user service. Quickshell restarts on failure. The session includes keyring and Polkit integration, a welcome screen and checks for conflicting trays or notification daemons.
+- **Stage:** previews depend on compositor capture. Fullscreen windows, special workspaces, recording, manual Presentation and open panels can block Stage. Close the panel or use the numbered workspace keys.
+- **Privacy:** clipboard watchers collect text and images. Notification history can retain incoming content, but Ink doesn’t write reply drafts to it. Check the provider before sending notes or attachments. Keep keys, calendars and connection details out of Git.
 
-```
-endeavouros-config/
-├── initiate.sh            # guided setup for any supported distro
-├── install.sh             # component-selector TUI (Arch)
-├── tui/                   # bootstrap + installer engine (stdlib only)
-├── packages/              # per-distro dependency notes
-├── config/
-│   ├── hypr/              # hyprland.lua, hud tokens, hypridle/hyprlock
-│   ├── quickshell/ii/     # shell.qml, panel families, modules, services
-│   ├── hud/ · matugen/    # token pipeline and color templates
-│   └── alacritty/ kitty/ gtk-3.0/ gtk-4.0/
-├── bin/                   # launchers and helpers (qs, ink-*, noctalia-*)
-├── systemd/               # user units (quickshell, idle, watchers)
-├── screenshots/           # README images
-├── fonts/                 # Material Symbols Rounded (Apache-2.0)
-└── wallpapers/            # Ink prints + Wallhaven collection (see SOURCES.md)
-```
+<details>
+<summary>Spotify theme and optional Spicetify ad-block helper</summary>
 
-## Configuration & privacy
+- The [marketplace stylesheet](config/spicetify/Themes/marketplace/user.css) adds navy panels, lavender highlights, compact rows and keyboard focus rings over ShadeX. Back up your CSS and apply this layer manually. The ad-block option doesn’t install the theme.
+- Install Spotify separately. The [launcher](bin/spotify) focuses an existing window when opened without arguments, otherwise prefers Flatpak with a native fallback. Set `SPOTIFY_LOW_RESOURCE=0` to skip its resource flags.
+- The Arch **Spotify** option copies Adblockify if missing, adds the ProductState patch file and enables a daily update timer. With the helper scripts installed, `spicetify-update-adblockify` stages extension and CLI updates. It expects the Spicetify CLI at `.spicetify/spicetify`. Copying the patch doesn’t enable it.
+- The Flatpak launch hook skips deployment while Spotify runs. It targets a per-user x86-64 Flatpak install and needs **`spice-deploy`, a machine-local binary that isn’t bundled**. Check the launch log under `.local/state/spice-maint` if deployment fails.
 
-**Local-only settings.** Visual preferences are seeded only when no config exists. Calendars, notes, keys and connection details always stay on your machine. For optional device features, set these in your local session environment or mesh config — never commit them:
+</details>
 
-- Phone: `INK_PHONE_IP`, `INK_DESKTOP_IP`, `INK_GATEWAY_IP`, `INK_PHONE_ADB`
-- Trusted phone identity: `PHONE_SERIAL_SHA256`, `PHONE_DEVICE`, `HOTSPOT_UUID` in the local phone-bridge configuration (or `INK_PHONE_SERIAL_SHA256` / `INK_HOTSPOT_UUID`). Without them the phone is treated as untrusted and USB pairing is refused.
-- Keyboard backlight root: `INK_KBD_LED_ROOT`
+<details>
+<summary>Local hardware, phone and network requirements</summary>
 
-**Good to know**
+- Camera and G-Mode need local `camera-toggle-hw` and `gmode-toggle` helpers. The keyboard light needs a writable backlight LED; override detection with `INK_KBD_LED_ROOT`. External monitor brightness uses DDC where supported.
+- Set `INK_PHONE_IP`, `INK_DESKTOP_IP`, `INK_GATEWAY_IP` and `INK_PHONE_ADB` locally as needed. PhoneBridge requires its external daemon helpers, ADB and scrcpy. The clipboard keys need separate transfer scripts. The desktop terminal and SFTP actions require a configured SSH alias.
+- Configure `PHONE_SERIAL_SHA256`, `PHONE_DEVICE` and `HOTSPOT_UUID` in the local bridge config. `INK_PHONE_SERIAL_SHA256` and `INK_HOTSPOT_UUID` override the corresponding values. Without a trusted serial hash the phone fails identity checks. **Use hotspot setup only with trusted clients**: it can enable legacy ADB on port 5555 until USB mode or restart.
+- The virtual display needs a paired desktop and gateway. It binds WayVNC to loopback without VNC authentication and relies on a reverse SSH tunnel. Keep it local. `INK_PAIRING_DIR` locates pairing data, including the LAN notepad URL. `INK_SHARE_DIR` sets the share checked by network status; opening it needs the external `homenet-open-share` helper.
 
-- The launcher prefers a local `quickshell.bin`, then system `quickshell`/`qs`.
-- The `spice-deploy` helper is a machine-local binary and is not bundled.
-- `clientd` (media popup actions) is optional; absent actions simply no-op.
-- Hardware helpers (camera/mic toggles, game mode, keyboard light) degrade gracefully without the hardware.
-- `config/hypr/hyprland/colors.lua` is legacy reference only; the live config is `hyprland.lua`.
+</details>
+
+<details>
+<summary>Optional services and repository privacy guard</summary>
+
+- Setup copies user units for new files in Downloads and Documents, battery-aware blur and animations, a charger boost, song notices and wallpaper rotation. It doesn’t enable those watchers or the wallpaper timer by default.
+- Shell update checks use Arch’s `checkupdates`. The standalone `ink_system.py count` also supports APT, DNF and Zypper. Inspect [free-system-resources](bin/free-system-resources) before using it: cleanup can empty Trash, purge caches and prune stopped Docker containers and dangling images.
+- In a Git checkout the systemd setup step sets the repository’s hooks path to `.githooks`. [Privacy guard](bin/ink-privacy-guard) scans staged content before commit and the tree before push. Keep your own denylist at `ink/privacy-denylist.txt` under the XDG config directory. These checks can miss sensitive data.
+
+</details>
 
 ## Credits
 

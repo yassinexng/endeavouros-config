@@ -70,7 +70,7 @@ RowLayout {
         colBackground: HudTokens.colSurfaceHigh
         contentItem: StyledText {
             id: label
-            text: reply.sent ? Translation.tr('Sent')
+            text: reply.sent ? Translation.tr('Sending…')
                 : reply.editing ? (reply.canWrite ? Translation.tr('Send') : Translation.tr('Unavailable'))
                 : reply.entry?.draft ? Translation.tr('Draft')
                 : reply.openChat ? Translation.tr('Open chat') : Translation.tr('Reply')

@@ -19,10 +19,38 @@ MaterialShape { // App icon
     property real materialIconSize: implicitSize * materialIconScale
     property real appIconSize: implicitSize * appIconScale
     property real smallAppIconSize: implicitSize * smallAppIconScale
+    property string appName: ""
+    property string body: ""
+    // Browsers send their own logo for WhatsApp; show the contact instead.
+    readonly property bool isWhatsApp: /web\.whatsapp\.com/i.test(body) || /whatsapp/i.test(appName)
+    readonly property string initial: {
+        if (!isWhatsApp) return ""
+        const first = Array.from(String(summary ?? "").replace(/^[\s~"'().,!?*_\[\]-]+/, ""))[0] ?? ""
+        return /[\d+]/.test(first) ? "" : first.toUpperCase()
+    }
+    readonly property string imageSource: resolve(image)
+    readonly property string iconSource: {
+        if (isWhatsApp) return ""
+        const own = ownIconFailed ? "" : resolve(appIcon)
+        if (own || !appName) return own
+        const entry = DesktopEntries.heuristicLookup(appName)
+        return entry?.icon ? resolve(entry.icon) : ""
+    }
     property bool imageFailed: false
+    property bool ownIconFailed: false
     property bool appIconFailed: false
-    onImageChanged: imageFailed = false
-    onAppIconChanged: appIconFailed = false
+    onImageSourceChanged: imageFailed = false
+    onAppIconChanged: ownIconFailed = appIconFailed = false
+
+    // Empty when a themed icon is missing, so the "missing texture" is never drawn.
+    // Paths load as files: senders delete them, and only files report that as an error.
+    function resolve(source) {
+        const s = String(source ?? "")
+        const name = s.startsWith("image://icon/") ? s.slice(13) : s
+        if (name.startsWith("/")) return "file://" + name
+        if (name === "" || /^[a-z]+:/i.test(name)) return name
+        return Quickshell.iconPath(name, true)
+    }
 
     implicitSize: 38 * scale
     property list<var> urgentShapes: [
@@ -34,16 +62,30 @@ MaterialShape { // App icon
     color: isUrgent ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
     Loader {
         id: materialSymbolLoader
-        active: (root.image == "" || root.imageFailed) && (root.appIcon == "" || root.appIconFailed)
+        active: (root.imageSource == "" || root.imageFailed) && (root.iconSource == "" || root.appIconFailed)
         anchors.fill: parent
-        sourceComponent: MaterialSymbol {
+        sourceComponent: root.initial ? initialComponent : symbolComponent
+    }
+    Component {
+        id: initialComponent
+        StyledText {
+            text: root.initial
+            color: isUrgent ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
+            font.pixelSize: root.implicitSize * 0.45
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
+    Component {
+        id: symbolComponent
+        MaterialSymbol {
             text: {
                 const defaultIcon = NotificationUtils.findSuitableMaterialSymbol("")
                 const guessedIcon = NotificationUtils.findSuitableMaterialSymbol(root.summary)
                 return (root.urgency == NotificationUrgency.Critical && guessedIcon === defaultIcon) ?
                     "priority_high" : guessedIcon
             }
-            anchors.fill: parent
             color: isUrgent ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
             iconSize: root.materialIconSize
             horizontalAlignment: Text.AlignHCenter
@@ -52,19 +94,23 @@ MaterialShape { // App icon
     }
     Loader {
         id: appIconLoader
-        active: (root.image == "" || root.imageFailed) && root.appIcon != "" && !root.appIconFailed
+        active: (root.imageSource == "" || root.imageFailed) && root.iconSource != "" && !root.appIconFailed
         anchors.centerIn: parent
         sourceComponent: IconImage {
             id: appIconImage
             implicitSize: root.appIconSize
             asynchronous: true
-            source: Quickshell.iconPath(root.appIcon ? root.appIcon : "dialog-information", "dialog-information")
-            onStatusChanged: if (status === Image.Error) root.appIconFailed = true
+            source: root.iconSource
+            onStatusChanged: {
+                if (status !== Image.Error) return
+                if (root.ownIconFailed) root.appIconFailed = true
+                else root.ownIconFailed = true
+            }
         }
     }
     Loader {
         id: notifImageLoader
-        active: root.image != "" && !root.imageFailed
+        active: root.imageSource != "" && !root.imageFailed
         anchors.fill: parent
         sourceComponent: Item {
             anchors.fill: parent
@@ -73,7 +119,7 @@ MaterialShape { // App icon
                 anchors.fill: parent
                 readonly property int size: parent.width
 
-                source: root.image
+                source: root.imageSource
                 fillMode: Image.PreserveAspectCrop
                 cache: false
                 antialiasing: true

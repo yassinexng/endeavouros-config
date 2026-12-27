@@ -48,20 +48,21 @@ async function clicked(event) {
   if (!data?.id || handled.has(data.id)) return;
   handled.add(data.id);
   if (handled.size > 1024) handled.delete(handled.values().next().value);
-  let ok = false;
+  let why = 'WhatsApp was reloaded or closed';
   let timer;
   try {
     const tab = await chrome.tabs.update(data.tabId, { active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
     const { desktopReply } = await chrome.storage.local.get({ desktopReply: true });
-    const deadline = Date.now() + 5000;
-    ok = await Promise.race([
+    const deadline = Date.now() + 9000;
+    const result = await Promise.race([
       route(data, { type: 'click', title, text: desktopReply ? text : '', deadline }),
-      new Promise(resolve => { timer = setTimeout(() => resolve(false), 5200); })
-    ]) && desktopReply;
+      new Promise(resolve => { timer = setTimeout(() => resolve({ why: 'WhatsApp took too long' }), 13000); })
+    ]);
+    if (result) why = desktopReply ? result.why : 'desktop replies are turned off';
   } catch { /* closed tab, navigated document or disconnected content script */ }
   clearTimeout(timer);
-  if (!ok && text) await self.registration.showNotification('Not sent', { body: text });
+  if (why && text) await self.registration.showNotification('Not sent', { body: `${text}\nReason: ${why}` });
 }
 
 self.addEventListener('notificationclick', event => event.waitUntil(clicked(event)));

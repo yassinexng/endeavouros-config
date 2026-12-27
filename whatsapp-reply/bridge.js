@@ -49,9 +49,12 @@
       };
       port.postMessage('open');
     });
-    if (!opened || Date.now() >= deadline) return false;
-    if (registration && !chat.openRow(document, title)) return false;
-    return !text || chat.attemptReply(document, title, text, deadline);
+    if (!opened || Date.now() >= deadline) return 'WhatsApp did not open the chat';
+    if (registration && !chat.openRow(document, title)) return 'chat not found in the list';
+    if (!text) return '';
+    const why = await chat.attemptReply(document, title, text, deadline);
+    if (why) await chrome.storage.local.set({ lastFailure: { why, registration, at: Date.now(), ...chat.outline(document) } });
+    return why;
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
@@ -65,9 +68,9 @@
       return;
     }
     busy = true;
-    open(entry, msg.text, msg.deadline).catch(() => false).then(ok => {
+    open(entry, msg.text, msg.deadline).catch(() => 'unexpected error').then(why => {
       busy = false;
-      respond(ok);
+      respond({ why });
     });
     return true;
   });

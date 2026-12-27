@@ -194,7 +194,9 @@ MouseArea { // Notification group area
                 Layout.alignment: Qt.AlignTop
                 Layout.fillWidth: false
                 image: root?.multipleNotifications ? "" : notificationGroup?.notifications[0]?.image ?? ""
-                appIcon: root.notificationGroup?.appIcon
+                appIcon: root.notificationGroup?.appIcon ?? ""
+                appName: root.notificationGroup?.appName ?? ""
+                body: root.notificationGroup?.notifications[root.notificationCount - 1]?.body ?? ""
                 summary: root.notificationGroup?.notifications[root.notificationCount - 1]?.summary
                 urgency: root.notifications.some(n => n.urgency === NotificationUrgency.Critical.toString()) ?
                     NotificationUrgency.Critical : NotificationUrgency.Normal

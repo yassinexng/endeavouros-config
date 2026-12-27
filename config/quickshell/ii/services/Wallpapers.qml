@@ -115,6 +115,31 @@ Singleton {
         folderModel.navigateForward()
     }
 
+    // Small previews, made once in the background, so the picker never decodes full-size images.
+    property var previews: ({})
+    readonly property string previewKey: `${folderModel.folder}|${folderModel.count}|${previewRevision}`
+    onPreviewKeyChanged: previewDelay.restart()
+    Timer {
+        id: previewDelay
+        interval: 400
+        onTriggered: {
+            if (previewProc.running) { previewProc.again = true; return; }
+            previewProc.command = ["nice", "-n", "15", "python3", Quickshell.shellPath("scripts/images/previews.py"), FileUtils.trimFileProtocol(decodeURIComponent(`${folderModel.folder}`))];
+            previewProc.running = true;
+        }
+    }
+    Process {
+        id: previewProc
+        property bool again: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.previews = Object.assign({}, root.previews, JSON.parse(text)); }
+                catch (e) { console.warn("[Wallpapers] previews:", e); }
+            }
+        }
+        onExited: if (again) { again = false; previewDelay.restart(); }
+    }
+
     // Folder model
     FolderListModelWithHistory {
         id: folderModel

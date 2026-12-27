@@ -121,7 +121,7 @@ async function settings(tab, extensionURL) {
   await options.evaluate(`document.querySelectorAll('input').forEach(i => i.click())`);
   await until(async () => !await tab.evaluate(style) && await tab.evaluate(motion) !== 'none', 'live preferences');
   await until(() => options.evaluate(`chrome.storage.local.get().then(p => p.desktopReply === false)`), 'disable replies');
-  assert.deepEqual(await options.evaluate('chrome.storage.local.get()'), {
+  assert.deepEqual(await options.evaluate('chrome.storage.local.get(["desktopReply", "look", "reducedMotion"])'), {
     desktopReply: false, look: false, reducedMotion: false
   });
   await tab.evaluate('incoming("native", "native")');
@@ -149,7 +149,7 @@ async function main() {
   for (const mode of ['right', 'wrong', 'ambiguous', 'draft', 'timeout', 'click', 'restart', 'closed']) {
     const source = mode === 'closed' ? other : tab;
     const text = mode === 'click' ? '' : 'reply for ' + mode;
-    const success = mode === 'right' || mode === 'restart';
+    const success = ['right', 'restart', 'ambiguous'].includes(mode);
     assert(await source.evaluate(`incoming('${mode}', '${mode}')`));
     const n = await until(() => notifications.find(v => v.title === 'Ada' && v.body.endsWith('Message ' + mode)),
       'org.freedesktop.Notifications.Notify: ' + mode);
@@ -183,14 +183,14 @@ async function main() {
         assert.equal(await fresh.evaluate('typeof self.beforeRestart'), 'undefined');
       }
     } else if (text) {
-      await until(() => notifications.some(v => v.title === 'Not sent' && v.body.endsWith(text)), mode + ' recovery', 6500);
+      await until(() => notifications.some(v => v.title === 'Not sent' && v.body.includes(text + '\nReason: ')), mode + ' recovery', 13500);
       if (mode === 'draft') assert.equal(await tab.evaluate('editor.textContent'), 'my draft');
     }
     assert.deepEqual(await tab.evaluate('sent'), expected);
     console.log('PASS', mode, success ? 'sent once' : text ? 'unsent text recovered' : 'opened without sending');
   }
   assert.equal(await tab.evaluate('shown'), clickCount);
-  assert.equal(notifications.filter(n => n.title === 'Not sent').length, 5);
+  assert.equal(notifications.filter(n => n.title === 'Not sent').length, 4);
   await settings(tab, target.url);
 }
 

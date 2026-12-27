@@ -24,8 +24,15 @@ flags = ['--app=https://web.whatsapp.com', '--class=whatsapp-app',
          f'--user-data-dir={profile}', '--ozone-platform=wayland', '--no-first-run',
          '--disable-background-mode', '--process-per-site', '--renderer-process-limit=2',
          '--js-flags=--optimize-for-size',
-         '--disable-features=SpareRendererForSitePerProcess,Prerender2']
+         '--disable-features=SpareRendererForSitePerProcess,Prerender2,BraveRewards,BraveWallet,AIChat,MediaRouter,OptimizationHints',
+         '--disable-sync', '--disable-breakpad']
 extension = Path.home() / 'Projects/whatsapp-reply'
 if (extension / 'manifest.json').is_file():
     flags.append(f'--load-extension={extension}')
-os.execvp('brave', ['brave', *flags, '--', *sys.argv[1:]])
+command = ['brave', *flags, '--', *sys.argv[1:]]
+# Own resource group: a gentler start-up sync, and idle memory is compressed instead of kept.
+scope = ['systemd-run', '--user', '--scope', '--quiet', '--collect', '--slice=app.slice',
+         '-p', 'CPUQuota=150%', '-p', 'CPUWeight=40', '-p', 'MemoryHigh=650M', '--']
+if subprocess.run([*scope, 'true'], capture_output=True).returncode == 0:
+    command = scope + command
+os.execvp(command[0], command)

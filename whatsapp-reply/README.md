@@ -8,8 +8,9 @@
 `./whatsapp-local` uses its own Brave profile and loads `~/Projects/whatsapp-reply` if present.
 The two-renderer limit is soft; site isolation can require more processes.
 
-Keep the original tab open. A reload, uncertain header, existing draft or five-second timeout
-blocks sending. **Not sent** preserves the reply. Check the composer before retrying.
+Keep the original tab open. A reload, wrong chat, existing draft or nine-second timeout blocks
+sending. **Not sent** keeps the reply and gives the reason. Check the composer before retrying.
+The last failure's page outline (element names only, no text) is stored in the extension.
 Exact titles cannot distinguish namesakes. A send click does not confirm delivery.
 Page registration notifications have no onclick; opening requires a unique visible chat row.
 Notifications created inside WhatsApp's own worker bypass page scripts. DOM changes may block replies.

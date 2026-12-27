@@ -13,9 +13,9 @@
     editor.oninput = () => {
       if (document.querySelector('button')) return;
       const button = document.createElement('button');
-      button.setAttribute('aria-label', 'Send');
+      button.innerHTML = '<span data-icon="wds-ic-send-filled"></span>';
       button.onclick = () => {
-        sent.push([header.textContent, editor.textContent]);
+        sent.push([header.querySelector("span").textContent, editor.textContent]);
         editor.innerHTML = '<p><br></p>';
         button.remove();
       };
@@ -38,7 +38,7 @@
         if (mode === 'ambiguous') {
           const alternate = document.createElement('span');
           alternate.dir = 'auto';
-          alternate.textContent = 'Grace';
+          alternate.textContent = 'online';
           header.append(alternate);
         }
         if (mode === 'draft') editor.textContent = 'my draft';

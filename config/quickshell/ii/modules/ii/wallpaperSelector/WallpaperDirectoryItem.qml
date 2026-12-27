@@ -69,7 +69,8 @@ MouseArea {
                     anchors.fill: parent
                     active: root.useThumbnail
                     sourceComponent: WallpaperPreview {
-                        fileUrl: root.fileModelData.fileURL
+                        fileUrl: root.fileModelData.fileUrl ?? root.fileModelData.fileURL ?? ""
+                        preview: Wallpapers.previews[root.fileModelData.filePath] ?? ""
                         modified: root.fileModelData.fileModified
                         fileSize: root.fileModelData.fileSize
                         revision: Wallpapers.previewRevision
