@@ -96,11 +96,14 @@ Scope {
         }
         dispatchFocus(id)
     }
-    Timer { id: watchdog; interval: 155; onTriggered: stage.endFlight() }
+    Timer { id: watchdog; interval: 240; onTriggered: stage.endFlight() }
     function endFlight() {
         if (waiting && available && overviewFlight && opened) {
             // Keep the keyboard selection intact when the image times out.
-            watchdog.stop(); misses++; waiting = false; flying = false
+            // The flight stays, without its picture, so the cards still move in and out.
+            watchdog.stop(); misses++; waiting = false
+            if (flightLoader.item) { flightLoader.item.abandoned = true; flightLoader.item.moveTo(1) }
+            else flying = false
         } else closeStrip()
     }
     LazyLoader {
@@ -113,6 +116,7 @@ Scope {
             onCaptured: {
                 stage.frames++; stage.waiting = false
                 watchdog.stop()
+                if (stage.opened && !stage.closing) flightLoader.item.moveTo(1)
             }
             onFinished: stage.endFlight()
         }
@@ -187,8 +191,9 @@ Scope {
         if (!prepared) prepare()
         if (!prepared) return
         expire.stop(); prepared = false; opened = true
+        // Travel starts with the captured frame, never ahead of it.
         if (waiting) watchdog.restart()
-        if (flightLoader.item) flightLoader.item.moveTo(1)
+        else if (flightLoader.item) flightLoader.item.moveTo(1)
         else Qt.callLater(() => { if (opened && !closing) flightLoader.item?.moveTo(1) })
     }
     function toggleStrip() { if (opened) closeStrip(); else openStrip(false) }
@@ -335,7 +340,8 @@ Scope {
             Rectangle {
                 anchors.fill: parent
                 // Keep the workspace labels legible over unfrozen or timed-out captures.
-                visible: !stage.overviewFlight || !stage.flying || !flightLoader.item?.frozen || stage.progress < 1
+                visible: !stage.overviewFlight || !stage.flying || !flightLoader.item?.frozen
+                opacity: stage.overviewFlight ? Math.min(1, stage.progress * 2) : 1
                 color: HudTokens.colBackground
                 radius: HudTokens.radiusLarge
                 border.color: HudTokens.edge

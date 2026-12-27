@@ -30,6 +30,15 @@ MouseArea {
         }
     }
 
+    // The panel outlives each visit; start the next one fresh.
+    function reset() {
+        online = false;
+        filterField.text = "";
+        useDarkMode = Qt.binding(() => Appearance.m3colors.darkmode);
+        grid.currentIndex = 0;
+        grid.positionViewAtBeginning();
+    }
+
     function selectWallpaperPath(filePath) {
         if (filePath && filePath.length > 0) {
             Wallpapers.select(filePath, root.useDarkMode);

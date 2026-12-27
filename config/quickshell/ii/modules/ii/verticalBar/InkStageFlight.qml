@@ -23,6 +23,7 @@ PanelWindow {
     color: 'transparent'
     property real progress: 0
     property bool frozen: false
+    property bool abandoned: false
     readonly property var dock: HudTokens.placement(screen)
     readonly property real gutter: Math.min(280, Math.max(225, plane.depth*.16), plane.depth*.45)
     function moveTo(goal) {
@@ -53,7 +54,7 @@ PanelWindow {
     }
     MouseArea {
         id: dismissArea
-        width: flight.interactive && flight.frozen ? flight.width : 0
+        width: flight.interactive && (flight.frozen || flight.abandoned) ? flight.width : 0
         height: parent.height
         onClicked: flight.dismissRequested()
     }
@@ -94,10 +95,10 @@ PanelWindow {
                 x: -flight.dock.x
                 y: -flight.dock.y
                 width: flight.screen.width; height: flight.screen.height
-                captureSource: flight.visible ? flight.screen : null
+                captureSource: flight.visible && !flight.abandoned ? flight.screen : null
                 paintCursor: false; live: true
                 onHasContentChanged: {
-                    if (!hasContent || flight.frozen) return
+                    if (!hasContent || flight.frozen || flight.abandoned) return
                     live = false
                     flight.frozen = true
                     flight.captured()

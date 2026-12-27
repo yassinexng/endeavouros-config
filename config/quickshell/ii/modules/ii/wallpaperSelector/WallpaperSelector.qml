@@ -13,15 +13,41 @@ import Quickshell.Hyprland
 Scope {
     id: root
 
+    // Built once in a quiet moment and then only shown and hidden: building takes most of a second.
+    property bool warm: false
+    Timer {
+        interval: 12000
+        running: GlobalStates.startupReady && !root.warm && !GlobalStates.powerSaver && !Config.options.wallpaperSelector.useSystemFileDialog
+        onTriggered: root.warm = true
+    }
+
     Loader {
         id: wallpaperSelectorLoader
-        active: GlobalStates.wallpaperSelectorOpen
+        active: GlobalStates.wallpaperSelectorOpen || root.warm
 
         sourceComponent: PanelWindow {
             id: panelWindow
             property alias picker: content
             readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
             property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
+
+            visible: false
+            function sync() {
+                if (GlobalStates.wallpaperSelectorOpen) {
+                    const focused = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name);
+                    if (focused && panelWindow.screen !== focused) panelWindow.screen = focused;
+                    panelWindow.visible = true;
+                    GlobalFocusGrab.addDismissable(panelWindow);
+                } else {
+                    GlobalFocusGrab.removeDismissable(panelWindow);
+                    panelWindow.visible = false;
+                    content.reset();
+                }
+            }
+            Connections {
+                target: GlobalStates
+                function onWallpaperSelectorOpenChanged() { panelWindow.sync(); }
+            }
 
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:wallpaperSelector"
@@ -42,7 +68,7 @@ Scope {
             implicitWidth: Appearance.sizes.wallpaperSelectorWidth
 
             Component.onCompleted: {
-                GlobalFocusGrab.addDismissable(panelWindow);
+                if (GlobalStates.wallpaperSelectorOpen) panelWindow.sync();
             }
             Component.onDestruction: {
                 GlobalFocusGrab.removeDismissable(panelWindow);
