@@ -1,0 +1,207 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.modules.ii.verticalBar.popups as Panels
+
+Flickable {
+    id: studio
+    clip: true
+    contentWidth: width
+    contentHeight: contents.implicitHeight + 64
+    boundsBehavior: Flickable.StopAtBounds
+    ScrollBar.vertical: ScrollBar {}
+    readonly property var items: Object.values(Config.modules)
+    readonly property var network: Config.modules['button.network']
+    readonly property bool shown: Config.moduleEnabled('bar')
+    property var edit
+    property var undo
+    property bool failed: false
+    property var previousPlacement: null
+    function applyPlacement(edge, rail) {
+        Config.setNestedValue('bar.vertical', rail)
+        Config.setNestedValue('bar.inkEdge', edge)
+        Config.sync()
+    }
+    enabled: !writer.running && !Config.recovering
+
+    function change(key, patch) {
+        const after = items.slice()
+        const index = after.findIndex(item => item.id === key)
+        if (!patch) after.splice(index, 1)
+        else if (index < 0) after.push(Object.assign({id: key}, patch))
+        else after[index] = Object.assign({}, after[index], patch)
+        save(after)
+    }
+
+    function save(after) {
+        edit = {before: items, after}
+        writer.stdinEnabled = true
+        writer.running = true
+    }
+
+    Process {
+        id: writer
+        command: ['python3', '-B', Directories.scriptPath + '/ink_settings.py', 'studio']
+        onRunningChanged: if (running) {
+            write(JSON.stringify(studio.edit) + '\n')
+            stdinEnabled = false
+        }
+        onExited: code => {
+            studio.failed = code !== 0
+            studio.undo = studio.failed ? null : studio.edit
+            Config.sync()
+        }
+    }
+
+    Shortcut {
+        sequence: 'Ctrl+R'
+        enabled: studio.enabled && !studio.shown
+        onActivated: studio.change('bar', {enabled: true})
+    }
+    ColumnLayout {
+        id: contents
+        width: Math.min(940, Math.max(320, studio.width - 64))
+        x: (studio.width-width)/2; y: 32
+        spacing: 16
+        StyledText { text: 'Make Inkit yours'; font.pixelSize: 26; font.weight: Font.DemiBold; color: HudTokens.colTextHigh }
+        StyledText { text: 'Changes apply as you go.'; color: HudTokens.colMuted }
+        StudioSection {
+            heading: 'Desktop'; glyph: 'desktop_windows'
+            StyledText { text: 'Scene'; color: HudTokens.colText }
+            Flow {
+                Layout.fillWidth: true; spacing: 8
+                Repeater {
+                    model: ['Auto','Standard','Development','Gaming','Music','Focus','Presentation','Battery']
+                    Panels.Chip {
+                        required property string modelData
+                        text: modelData; selected: Config.options.scene.mode === modelData
+                        onClicked: Config.setNestedValue('scene.mode', modelData)
+                    }
+                }
+            }
+            StyledText {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: HudTokens.colMuted
+                text: ({Auto:'Follow calls, power and playback.', Standard:'Use your regular desktop.', Development:'Keep workspace tools visible.', Gaming:'Pause telemetry and quiet notifications.', Music:'Keep media controls within reach.', Focus:'Silence routine interruptions.', Presentation:'Hide notification contents and telemetry.', Battery:'Reduce motion and background sampling.'})[Config.options.scene.mode] || ''
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                StyledText { text: 'Sidebar & Mission Control'; color: HudTokens.colText; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Panels.Chip {
+                    visible: studio.previousPlacement !== null
+                    text: 'Undo position'
+                    objectName: 'undo-edge'
+                    onClicked: {
+                        const previous = studio.previousPlacement
+                        studio.previousPlacement = null
+                        studio.applyPlacement(previous.edge, previous.rail)
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                Repeater {
+                    model: ['left','top','right','bottom']
+                    Panels.Chip {
+                        required property string modelData
+                        objectName: 'ink-edge-' + modelData
+                        Layout.fillWidth: true
+                        text: modelData[0].toUpperCase() + modelData.slice(1)
+                        selected: Config.options.bar.vertical && Config.options.bar.inkEdge === modelData
+                        onClicked: {
+                            if (selected) return
+                            studio.previousPlacement = {edge: Config.options.bar.inkEdge, rail: Config.options.bar.vertical}
+                            studio.applyPlacement(modelData, true)
+                        }
+                    }
+                }
+            }
+            StyledText {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: HudTokens.colMuted
+                text: !studio.shown ? 'Rail hidden. Restore it under Rail controls below.'
+                    : !Config.options.bar.vertical ? 'Choose an edge to switch to the Inkit rail.'
+                    : 'Tap Super to open Mission Control from the ' + Config.options.bar.inkEdge + ' edge.'
+                      + (Object.values(Config.monitors).some(m => m.inkEdge) ? ' Display overrides take priority.' : '')
+            }
+            StudioSwitch { label: 'Wallpaper clock in search'; keyPath: 'search.clockBanner'; stateValue: Config.options.search.clockBanner }
+            StudioSwitch { label: 'Reduce motion'; keyPath: 'appearance.reduceMotion'; stateValue: Config.options.appearance.reduceMotion }
+        }
+        GridLayout {
+            Layout.fillWidth: true; columns: contents.width > 780 ? 2 : 1
+            rowSpacing: 16; columnSpacing: 16
+        StudioSection {
+            heading: 'Rail controls'; glyph: 'view_sidebar'
+    RowLayout {
+        Panels.Chip {
+            text: studio.shown ? 'Hide rail' : 'Restore rail (Ctrl+R)'
+            onClicked: studio.change('bar', {enabled: !studio.shown})
+        }
+        Panels.Chip {
+            text: 'Undo'
+            enabled: !!studio.undo && JSON.stringify(studio.items) === JSON.stringify(studio.undo.after)
+            onClicked: studio.save(studio.undo.before)
+        }
+    }
+    StyledText { visible: studio.failed; text: 'Rail not saved. Check settings and retry.' }
+    Panels.Chip {
+        text: studio.network?.enabled ? 'Remove Network' : 'Add Network'
+        onClicked: studio.change('button.network', studio.network?.enabled ? null : {
+            type: 'button', version: 1, enabled: true, action: 'wifi', icon: 'wifi', label: 'Network'
+        })
+    }
+    Flow {
+        Layout.fillWidth: true; spacing: 8
+        visible: studio.network?.enabled ?? false
+        Panels.Chip {
+            text: 'Right click: ' + (studio.network?.secondary === 'bluetooth' ? 'Bluetooth' : 'Sidebar')
+            onClicked: studio.change('button.network', {secondary: studio.network?.secondary === 'bluetooth' ? 'sidebar' : 'bluetooth'})
+        }
+        Panels.Chip {
+            text: studio.network?.group === 'end' ? 'Move to center' : 'Move to end'
+            onClicked: studio.change('button.network', {group: studio.network?.group === 'end' ? 'center' : 'end'})
+        }
+        Panels.Chip { id: inspect; checkable: true; selected: checked; text: 'Inspect source' }
+    }
+    ColumnLayout {
+        visible: inspect.checked && !!studio.network
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        StyledText { text: 'button.network · Wi-Fi · GlobalStates.wifiPopupOpen' }
+        StyledComboBox {
+            id: files
+            Layout.fillWidth: true
+            model: ['modules/ii/verticalBar/RailControl.qml', 'modules/ii/verticalBar/InkRail.qml',
+                    'modules/ii/verticalBar/RailButtons.qml', 'modules/settings/InkStudio.qml']
+        }
+        FileView { id: sourceFile; path: inspect.checked ? Quickshell.shellPath(files.currentText) : '' }
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 240
+            TextArea { readOnly: true; color: HudTokens.colText; background: null; textFormat: TextEdit.PlainText; text: sourceFile.text() }
+        }
+    }
+        }
+        StudioSection {
+            heading: 'Sound'; glyph: 'tune'
+            RowLayout {
+                Repeater {
+                    model: ['Ink', 'Line', 'Studio']
+                    Panels.Chip {
+                        required property string modelData
+                        text: modelData; selected: Config.options.audio.mixerStyle === modelData
+                        onClicked: Config.setNestedValue('audio.mixerStyle', modelData)
+                    }
+                }
+                Panels.Chip { text: 'Preview'; onClicked: Quickshell.execDetached(['qs','-c','ii','ipc','call','volumePopup','open']) }
+            }
+            StudioSwitch { label: 'Battery sounds'; keyPath: 'sounds.battery'; stateValue: Config.options.sounds.battery }
+            StudioSwitch { label: 'Pomodoro sounds'; keyPath: 'sounds.pomodoro'; stateValue: Config.options.sounds.pomodoro }
+            StudioSwitch { label: 'Notification sounds'; keyPath: 'notifications.sound.enable'; stateValue: Config.options.notifications.sound.enable }
+        }
+        }
+    }
+}

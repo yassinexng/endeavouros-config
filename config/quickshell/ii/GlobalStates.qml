@@ -3,6 +3,8 @@ import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Services.UPower
+import "services/ScenePolicy.js" as ScenePolicy
 import Quickshell.Io
 pragma Singleton
 pragma ComponentBehavior: Bound
@@ -41,8 +43,30 @@ Singleton {
     property bool lyricsPanelOpen: false
     property bool capsLock: false
     property bool recording: false
-    property bool powerSaver: false
+    readonly property bool powerSaver: PowerProfiles.profile === PowerProfile.PowerSaver
     property bool gamelayerActive: false
+    readonly property bool capturing: recording || Privacy.screenSharing
+    readonly property var selection: ScenePolicy.choose(Config.options.scene, {
+        sharing: capturing, saver: powerSaver, game: gamelayerActive,
+        app: Hyprland.activeToplevel?.lastIpcObject?.class ?? '',
+        workspace: Hyprland.focusedMonitor?.activeWorkspace?.id ?? 0,
+        battery: Battery.available && !Battery.isPluggedIn, music: MprisController.isPlaying
+    })
+    readonly property string scene: selection?.[0] ?? 'Standard'
+    readonly property bool conceal: capturing || screenLocked || scene === 'Presentation'
+    readonly property bool quietScene: conceal || ['Focus','Gaming'].includes(scene)
+    readonly property bool economize: powerSaver || ['Battery','Gaming','Presentation'].includes(scene)
+    readonly property bool suspendSampling: fullscreen || screenLocked || scene === 'Gaming'
+    readonly property int probeInterval: economize ? 5000 : 1500
+    IpcHandler {
+        target: 'inkScene'
+        function status(): string {
+            return JSON.stringify({scene: root.scene, reason: root.selection[1],
+                probeMs: root.screenLocked ? 0 : root.probeInterval,
+                sampling: !root.suspendSampling, privateView: root.conceal,
+                reducedMotion: root.reduceMotion, modules: Object.keys(Config.modules)})
+        }
+    }
     property bool startupReady: false
     readonly property bool fullscreen: {
         const list = HyprlandData.windowList ?? [];
@@ -50,10 +74,13 @@ Singleton {
         return list.some(w => w.fullscreen && (monitorId === undefined || w.monitor === monitorId));
     }
     property bool reduceMotion: (Config?.options?.appearance?.reduceMotion ?? false)
-        || root.powerSaver
+        || root.powerSaver || ['Gaming','Presentation','Battery'].includes(Config.options.scene.mode)
         || (Battery.available && !Battery.isPluggedIn && Battery.percentage <= 0.2)
 
+    signal panelRequested(string name)
     function closeDockPopups(except) {
+        panelRequested(except)
+        if (except !== 'session' && sessionOpen) sessionOpen = false
         if (except !== "wifi" && wifiPopupOpen) wifiPopupOpen = false;
         if (except !== "bluetooth" && bluetoothPopupOpen) bluetoothPopupOpen = false;
         if (except !== "calendar" && calendarPopupOpen) calendarPopupOpen = false;
@@ -114,7 +141,7 @@ Singleton {
 
     onSessionOpenChanged: {
         if (sessionOpen) {
-            closeDockPopups("");
+            closeDockPopups("session");
         }
     }
 
@@ -126,14 +153,13 @@ Singleton {
     }
 
     Timer {
-        interval: 1500
-        running: true
+        interval: root.probeInterval
+        running: !root.screenLocked
         repeat: true
         triggeredOnStart: true
         onTriggered: {
             capsLockProc.running = true;
             recordingProc.running = true;
-            powerProfileProc.running = true;
             gamelayerProc.running = true;
         }
     }
@@ -153,16 +179,6 @@ Singleton {
         command: ["pgrep", "-x", "wf-recorder"]
         onExited: (exitCode, exitStatus) => {
             root.recording = exitCode === 0;
-        }
-    }
-
-    Process {
-        id: powerProfileProc
-        command: ["powerprofilesctl", "get"]
-        stdout: SplitParser {
-            onRead: data => {
-                root.powerSaver = data.trim() === "power-saver";
-            }
         }
     }
 

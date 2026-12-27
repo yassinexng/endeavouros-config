@@ -10,8 +10,9 @@ import qs.modules.common
 PanelWindow {
     id: panel
     required property var group
-    required property int leftOffset
-    required property int centerY
+    required property var dock
+    required property int inset
+    required property int center
     readonly property bool pointerInside: hover.hovered
     signal chosen(string address)
     WlrLayershell.namespace: 'ink-stage-windows'
@@ -19,10 +20,12 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     exclusiveZone: 0
     anchors { top: true; left: true }
-    implicitWidth: 340
-    implicitHeight: Math.min(screen.height-40, 22 + Math.min(group.windows.length,6)*86)
-    margins.left: leftOffset
-    margins.top: Math.max(16,Math.min(screen.height-implicitHeight-16,centerY-Math.round(implicitHeight/2)))
+    implicitWidth: Math.min(340, dock.width - (dock.horizontal ? 0 : inset) - 2*dock.gap)
+    implicitHeight: Math.min(dock.height - (dock.horizontal ? inset : 0) - 2*dock.gap, 22 + Math.min(group.windows.length,6)*86)
+    margins.left: dock.horizontal ? Math.max(dock.gap, Math.min(dock.width-implicitWidth-dock.gap,center-implicitWidth/2))
+                                  : dock.dx > 0 ? inset : dock.width-implicitWidth-inset
+    margins.top: !dock.horizontal ? Math.max(dock.gap, Math.min(dock.height-implicitHeight-dock.gap,center-implicitHeight/2))
+                                 : dock.dy > 0 ? inset : dock.height-implicitHeight-inset
     color: 'transparent'
     HoverHandler { id: hover; blocking: false }
     Rectangle {

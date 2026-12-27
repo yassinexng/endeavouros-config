@@ -12,14 +12,14 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-PanelWindow {
+RailPanel {
     id: root
     visible: GlobalStates.notificationPopupOpen
 
     property var collapsedGroups: ({})
     readonly property var groupedNotifications: {
         if (!root.visible) return [];
-        var list = Notifications.list;
+        var list = Notifications.privateView ? [] : Notifications.list;
         var groups = Object.create(null);
         var groupOrder = [];
         for (var i = list.length - 1; i >= 0; i--) {
@@ -42,20 +42,13 @@ PanelWindow {
         GlobalStates.notificationPopupOpen = false;
     }
 
-    exclusiveZone: 0
-    implicitWidth: 386
-    implicitHeight: Math.min(620, Math.max(200, mainContainer.implicitHeight))
+    naturalWidth: 386
+    naturalHeight: Math.max(200, mainContainer.implicitHeight)
     WlrLayershell.namespace: "quickshell:notificationPopup"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
-    anchors {
-        left: true
-    }
-    margins {
-        left: 4
-    }
 
     onVisibleChanged: {
         if (visible) {
@@ -224,7 +217,7 @@ PanelWindow {
                 }
 
                 RippleButton {
-                    enabled: Notifications.list.length > 0
+                    enabled: !Notifications.privateView && Notifications.list.length > 0
                     opacity: Notifications.list.length > 0 ? 1 : 0.4
                     implicitWidth: 32
                     implicitHeight: 32
@@ -251,11 +244,11 @@ PanelWindow {
 
             Item {
                 Layout.fillWidth: true
-                implicitHeight: Notifications.list.length === 0 ? 120 : Math.min(480, notifListView.contentHeight)
+                implicitHeight: Notifications.privateView || Notifications.list.length === 0 ? 120 : Math.min(480, notifListView.contentHeight)
 
                 ColumnLayout {
                     anchors.centerIn: parent
-                    visible: Notifications.list.length === 0
+                    visible: Notifications.privateView || Notifications.list.length === 0
                     spacing: 8
 
                     MaterialSymbol {
@@ -286,7 +279,7 @@ PanelWindow {
                 ListView {
                     id: notifListView
                     anchors.fill: parent
-                    visible: Notifications.list.length > 0
+                    visible: !Notifications.privateView && Notifications.list.length > 0
                     clip: true
                     spacing: 8
                     boundsBehavior: Flickable.StopAtBounds
@@ -530,6 +523,7 @@ PanelWindow {
 
         Shape {
             id: popupArrow
+            visible: root.dock.dx > 0
             anchors.right: mainContainer.left
             anchors.rightMargin: -1
             rotation: 180

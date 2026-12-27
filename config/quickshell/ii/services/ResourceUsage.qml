@@ -22,7 +22,7 @@ Singleton {
     property var previousCpuStats
     property real gpuUsage: 0
     property string gpuStatus: "Suspended (0W)"
-    property string gpuName: "GPU"
+    property string gpuName: "RTX 3060 Laptop GPU"
     property real gpuFreqMhz: 0
     property real gpuMaxFreqMhz: 1150
     property real gpuPowerW: 0
@@ -75,8 +75,8 @@ Singleton {
     }
 
 	Timer {
-		interval: Config.options?.resources?.updateInterval ?? 3000
-        running: true
+        interval: Math.max(GlobalStates.economize ? 10000 : 500, Config.options?.resources?.updateInterval ?? 3000)
+        running: !GlobalStates.suspendSampling || GlobalStates.resourcePopupOpen
         repeat: true
 		onTriggered: {
             fileMeminfo.reload()
@@ -118,7 +118,7 @@ Singleton {
                     gpuMemUsedMb = 0
                 } else {
                     gpuStatus = "Active"
-                    // Real GPU utilization via the vendor tool (~40ms when the
+                    // Real NVIDIA utilization via nvidia-smi (~40ms when the
                     // dGPU is already awake). Only queried while a consumer
                     // is visible, so a suspended dGPU is never woken up.
                     const consumerVisible = GlobalStates.resourcePopupOpen || GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen

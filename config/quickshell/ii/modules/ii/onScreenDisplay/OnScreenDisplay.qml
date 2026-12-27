@@ -55,7 +55,7 @@ Scope {
 
     Timer {
         id: osdTimeout
-        interval: root.currentIndicator === "volume" || root.currentIndicator === "brightness"
+        interval: root.currentIndicator === 'capsLock' ? Math.min(600, Config.options.osd.timeout) : root.currentIndicator === "volume" || root.currentIndicator === "brightness"
             ? Config.options.osd.timeout : Math.min(1000, Config.options.osd.timeout)
         repeat: false
         running: false
@@ -155,26 +155,28 @@ Scope {
             id: osdRoot
             color: "transparent"
 
-            Connections {
-                target: root
-                function onFocusedScreenChanged() {
-                    osdRoot.screen = root.focusedScreen;
-                }
-            }
+            screen: root.focusedScreen ?? Quickshell.screens[0]
+            readonly property bool light: root.currentIndicator === 'brightness'
+            readonly property bool lower: !!dock && !dock.horizontal && root.currentIndicator === 'volume'
 
             WlrLayershell.namespace: "quickshell:onScreenDisplay"
             WlrLayershell.layer: WlrLayer.Overlay
+            readonly property var dock: Config.options.bar.vertical ? HudTokens.placement(screen) : null
             anchors {
-                top: !Config.options.bar.bottom
-                bottom: Config.options.bar.bottom
+                top: !light && (lower || (dock ? dock.dy > 0 : !Config.options.bar.bottom))
+                bottom: light || (!lower && (dock ? dock.dy < 0 : Config.options.bar.bottom))
+                left: !light && !!dock && dock.dx > 0
+                right: !light && !!dock && dock.dx < 0
             }
             mask: Region {}
 
-            exclusionMode: ExclusionMode.Ignore
+            exclusionMode: dock ? ExclusionMode.Normal : ExclusionMode.Ignore
             exclusiveZone: 0
             margins {
-                top: Appearance.sizes.barHeight
-                bottom: Appearance.sizes.barHeight
+                top: lower ? Math.max(0, Math.round((dock.height - osdRoot.implicitHeight) / 2) + 16) : dock ? dock.gap : Appearance.sizes.barHeight
+                bottom: light ? 48 + (!dock && Config.options.bar.bottom ? Appearance.sizes.barHeight : 0) : dock ? dock.gap : Appearance.sizes.barHeight
+                left: dock ? dock.gap : 0
+                right: dock ? dock.gap : 0
             }
 
             implicitWidth: columnLayout.implicitWidth
@@ -253,8 +255,14 @@ Scope {
 
     IpcHandler {
         target: "osdVolume"
+        function caps(): void { root.currentIndicator = 'capsLock'; root.triggerOsd() }
 
+        function brightness(): void {
+            root.currentIndicator = 'brightness'
+            root.triggerOsd()
+        }
         function trigger() {
+            root.currentIndicator = 'volume'
             root.triggerOsd();
         }
 

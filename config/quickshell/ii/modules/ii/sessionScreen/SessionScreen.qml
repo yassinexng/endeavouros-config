@@ -10,6 +10,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "../../../services/Palette.js" as Palette
 
 Scope {
     id: root
@@ -36,7 +37,20 @@ Scope {
             id: sessionRoot
             visible: sessionLoader.active
             property string subtitle
+            property bool advanced: false
+            function preview(label) {
+                const message = Palette.preview(Quickshell.env('INK_SESSION_ACTIONS'), label)
+                if (message) subtitle = message
+                return !!message
+            }
             property string confirmAction: ""
+            function confirmed(key, label) {
+                if (confirmAction === key) return true
+                confirmAction = key
+                subtitle = Translation.tr('Press %1 again to confirm').arg(label)
+                confirmReset.restart()
+                return false
+            }
 
             function hide() {
                 GlobalStates.sessionOpen = false;
@@ -55,16 +69,31 @@ Scope {
             WlrLayershell.namespace: "quickshell:session"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-            color: ColorUtils.applyAlpha(HudTokens.colBackground, HudTokens.alpha88) // Oxocarbon HudTokens.colBackground base @ 90%
-
-            anchors {
-                top: true
-                left: true
-                right: true
+            color: 'transparent'
+            Rectangle {
+                anchors.fill: parent
+                color: HudTokens.surfaceStep1
+                radius: HudTokens.radiusLarge
+                border.color: HudTokens.edge
             }
 
-            implicitWidth: root.focusedScreen?.width ?? 0
-            implicitHeight: root.focusedScreen?.height ?? 0
+            readonly property var dock: HudTokens.placement(screen)
+            anchors {
+                top: dock.dy > 0
+                bottom: dock.dy < 0
+                left: dock.dx > 0
+                right: dock.dx < 0
+            }
+            margins {
+                left: dock.zone + dock.gap
+                right: dock.zone + dock.gap
+                top: dock.zone + dock.gap
+                bottom: dock.zone + dock.gap
+            }
+
+            screen: root.focusedScreen ?? Quickshell.screens[0]
+            implicitWidth: Math.max(contentColumn.implicitWidth, warnings.implicitWidth) + 48
+            implicitHeight: contentColumn.implicitHeight + warnings.implicitHeight + 64
 
             MouseArea {
                 id: sessionMouseArea
@@ -76,7 +105,9 @@ Scope {
 
             ColumnLayout { // Content column
                 id: contentColumn
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: 24
                 spacing: 16
 
                 Keys.onPressed: event => {
@@ -107,21 +138,24 @@ Scope {
                         horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: Typo.mono.pixelSize
                         color: HudTokens.colMuted
-                        text: Translation.tr("Arrow keys to navigate, Enter to select\nEsc or click anywhere to cancel")
+                        text: Quickshell.env('INK_SESSION_ACTIONS') === '0' ? Translation.tr('Preview') : Translation.tr('Esc to close')
                     }
                 }
 
                 GridLayout {
-                    columns: 4
-                    columnSpacing: 16
+                    columns: 3
+                    Layout.alignment: Qt.AlignHCenter
+                    columnSpacing: 8
                     rowSpacing: 16
 
                     SessionActionButton {
                         id: sessionLock
+                        visible: !sessionRoot.advanced
                         focus: sessionRoot.visible
                         buttonIcon: "lock"
                         buttonText: Translation.tr("Lock")
                         onClicked: {
+                            if (sessionRoot.preview(buttonText)) return
                             Session.lock();
                             sessionRoot.hide();
                         }
@@ -130,13 +164,15 @@ Scope {
                                 sessionRoot.subtitle = buttonText;
                         }
                         KeyNavigation.right: sessionSleep
-                        KeyNavigation.down: sessionHibernate
+                        KeyNavigation.down: sessionShutdown
                     }
                     SessionActionButton {
                         id: sessionSleep
+                        visible: !sessionRoot.advanced
                         buttonIcon: "dark_mode"
                         buttonText: Translation.tr("Sleep")
                         onClicked: {
+                            if (sessionRoot.preview(buttonText)) return
                             Session.suspend();
                             sessionRoot.hide();
                         }
@@ -146,13 +182,16 @@ Scope {
                         }
                         KeyNavigation.left: sessionLock
                         KeyNavigation.right: sessionLogout
-                        KeyNavigation.down: sessionShutdown
+                        KeyNavigation.down: sessionReboot
                     }
                     SessionActionButton {
                         id: sessionLogout
+                        visible: !sessionRoot.advanced
                         buttonIcon: "logout"
                         buttonText: Translation.tr("Logout")
                         onClicked: {
+                            if (sessionRoot.preview(buttonText)) return
+                            if (!sessionRoot.confirmed('logout', buttonText)) return
                             Session.logout();
                             sessionRoot.hide();
                         }
@@ -161,14 +200,15 @@ Scope {
                                 sessionRoot.subtitle = buttonText;
                         }
                         KeyNavigation.left: sessionSleep
-                        KeyNavigation.right: sessionTaskManager
-                        KeyNavigation.down: sessionReboot
+                        KeyNavigation.down: more
                     }
                     SessionActionButton {
                         id: sessionTaskManager
+                        visible: sessionRoot.advanced
                         buttonIcon: "browse_activity"
                         buttonText: Translation.tr("Task Manager")
                         onClicked: {
+                            if (sessionRoot.preview(buttonText)) return
                             Session.launchTaskManager();
                             sessionRoot.hide();
                         }
@@ -176,15 +216,17 @@ Scope {
                             if (focus)
                                 sessionRoot.subtitle = buttonText;
                         }
-                        KeyNavigation.left: sessionLogout
+                        KeyNavigation.right: sessionHibernate
                         KeyNavigation.down: sessionFirmwareReboot
                     }
 
                     SessionActionButton {
                         id: sessionHibernate
+                        visible: sessionRoot.advanced
                         buttonIcon: "downloading"
                         buttonText: Translation.tr("Hibernate")
                         onClicked: {
+                            if (sessionRoot.preview(buttonText)) return
                             Session.hibernate();
                             sessionRoot.hide();
                         }
@@ -192,15 +234,17 @@ Scope {
                             if (focus)
                                 sessionRoot.subtitle = buttonText;
                         }
-                        KeyNavigation.up: sessionLock
-                        KeyNavigation.right: sessionShutdown
+                        KeyNavigation.down: more
+                        KeyNavigation.right: sessionSuspendThenHibernate
                     }
                     SessionActionButton {
                         id: sessionSuspendThenHibernate
+                        visible: sessionRoot.advanced
                         buttonIcon: "schedule"
                         buttonText: Translation.tr("Suspend then hibernate")
                         onClicked: {
                             sessionRoot.confirmAction = "";
+                            if (sessionRoot.preview(buttonText)) return
                             Session.suspendThenHibernate();
                             sessionRoot.hide();
                         }
@@ -208,14 +252,15 @@ Scope {
                             if (focus)
                                 sessionRoot.subtitle = buttonText;
                         }
-                        KeyNavigation.up: sessionSleep
-                        KeyNavigation.down: sessionShutdown
+                        KeyNavigation.down: more
                     }
                     SessionActionButton {
                         id: sessionShutdown
+                        visible: !sessionRoot.advanced
                         buttonIcon: "power_settings_new"
                         buttonText: Translation.tr("Shutdown")
                         onClicked: {
+                            if (sessionRoot.preview(buttonText)) return
                             if (!Config.options.session.confirmPowerActions) {
                                 Session.poweroff();
                                 sessionRoot.hide();
@@ -234,15 +279,16 @@ Scope {
                             if (focus)
                                 sessionRoot.subtitle = buttonText;
                         }
-                        KeyNavigation.left: sessionHibernate
                         KeyNavigation.right: sessionReboot
-                        KeyNavigation.up: sessionSleep
+                        KeyNavigation.up: sessionLock
                     }
                     SessionActionButton {
                         id: sessionReboot
+                        visible: !sessionRoot.advanced
                         buttonIcon: "restart_alt"
                         buttonText: Translation.tr("Reboot")
                         onClicked: {
+                            if (sessionRoot.preview(buttonText)) return
                             if (!Config.options.session.confirmPowerActions) {
                                 Session.reboot();
                                 sessionRoot.hide();
@@ -262,14 +308,17 @@ Scope {
                                 sessionRoot.subtitle = buttonText;
                         }
                         KeyNavigation.left: sessionShutdown
-                        KeyNavigation.right: sessionFirmwareReboot
-                        KeyNavigation.up: sessionLogout
+                        KeyNavigation.right: more
+                        KeyNavigation.up: sessionSleep
                     }
                     SessionActionButton {
                         id: sessionFirmwareReboot
+                        visible: sessionRoot.advanced
                         buttonIcon: "settings_applications"
                         buttonText: Translation.tr("Reboot to firmware settings")
                         onClicked: {
+                            if (sessionRoot.preview(buttonText)) return
+                            if (!sessionRoot.confirmed('firmware', buttonText)) return
                             Session.rebootToFirmware();
                             sessionRoot.hide();
                         }
@@ -278,17 +327,32 @@ Scope {
                                 sessionRoot.subtitle = buttonText;
                         }
                         KeyNavigation.up: sessionTaskManager
-                        KeyNavigation.left: sessionReboot
+                        KeyNavigation.right: more
+                    }
+                    SessionActionButton {
+                        id: more
+                        buttonIcon: sessionRoot.advanced ? "arrow_back" : "more_horiz"
+                        buttonText: sessionRoot.advanced ? Translation.tr("Back") : Translation.tr("More")
+                        KeyNavigation.left: sessionRoot.advanced ? sessionFirmwareReboot : sessionReboot
+                        KeyNavigation.up: sessionRoot.advanced ? sessionHibernate : sessionLogout
+                        onClicked: {
+                            sessionRoot.confirmAction = ""
+                            sessionRoot.advanced = !sessionRoot.advanced
+                            const first = sessionRoot.advanced ? sessionTaskManager : sessionLock
+                            first.forceActiveFocus()
+                        }
                     }
                 }
 
                 DescriptionLabel {
                     Layout.alignment: Qt.AlignHCenter
+                    visible: text.startsWith('Preview:') || !!sessionRoot.confirmAction
                     text: sessionRoot.subtitle
                 }
             }
 
             ColumnLayout {
+                id: warnings
                 anchors {
                     top: contentColumn.bottom
                     topMargin: 10
@@ -301,7 +365,7 @@ Scope {
                     active: SessionWarnings.downloadRunning
                     visible: active
                     sourceComponent: DescriptionLabel {
-                        text: Translation.tr("There might be a download in progress. Check your Downloads folder.")
+                        text: Translation.tr("Download in progress")
                         textColor: Appearance.m3colors.m3onErrorContainer
                         color: Appearance.m3colors.m3errorContainer
                     }

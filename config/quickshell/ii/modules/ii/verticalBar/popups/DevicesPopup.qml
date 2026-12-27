@@ -3,21 +3,19 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-PanelWindow {
+RailPanel {
     id: panel
     visible: false
     color: "transparent"
-    exclusiveZone: 0
-    exclusionMode: ExclusionMode.Ignore
-    anchors { top: true; left: true }
-    margins { left: 64; top: HudTokens.gapsOut }
-    implicitWidth: 332
-    implicitHeight: rows.implicitHeight + 24
+    atStart: true
+    naturalWidth: 332
+    naturalHeight: rows.implicitHeight + 24
     WlrLayershell.namespace: "quickshell:devicesPopup"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -26,6 +24,15 @@ PanelWindow {
     property string desktop: "Checking Tailscale…"
     property string phone: "Checking connection…"
     property string phoneVpn: "Checking Tailscale…"
+    property bool phoneReady: false
+    property bool pcReady: false
+    property bool setupTab: true
+    readonly property bool linked: phoneReady || pcReady
+    onLinkedChanged: if (!linked) setupTab = true
+    Connections {
+        target: GlobalStates
+        function onPanelRequested(name) { if (name !== 'devices') panel.visible = false }
+    }
     function setup(mode) {
         Quickshell.execDetached(["alacritty", "--hold", "--title", "Connect Phone", "-e", panel.phoneCtl, mode])
         panel.visible = false
@@ -40,6 +47,9 @@ PanelWindow {
     }
     onVisibleChanged: {
         if (visible) {
+            GlobalStates.closeDockPopups('devices')
+            setupTab = true
+            pcReady = phoneReady = false
             GlobalFocusGrab.addDismissable(panel)
             refresh()
         } else GlobalFocusGrab.removeDismissable(panel)
@@ -65,7 +75,8 @@ PanelWindow {
                     panel.phoneVpn = state.Self?.Online && pixelPeer?.Online ? "Tailscale online" : "Tailscale offline"
                     const pc = Object.values(state.Peer || {}).find(p => p.TailscaleIPs?.includes(Quickshell.env("INK_DESKTOP_IP")))
                     panel.desktop = !state.Self?.Online ? "Tailscale disconnected" : pc?.Online ? "Online via Tailscale" : "Offline on Tailscale"
-                } catch (err) { panel.desktop = panel.phoneVpn = "Status unavailable" }
+                    panel.pcReady = !!state.Self?.Online && !!pc?.Online
+                } catch (err) { panel.pcReady = false; panel.desktop = panel.phoneVpn = "Status unavailable" }
             }
         }
     }
@@ -76,9 +87,10 @@ PanelWindow {
             onStreamFinished: {
                 try {
                     const p = JSON.parse(text)
+                    panel.phoneReady = !!p.online
                     const heat = p.battery_c == null ? "" : " · " + p.battery_c + "°C"
                     panel.phone = p.online ? p.path + " · " + p.latency_ms + " ms · " + (p.battery ?? "?") + "%" + heat : p.retry_s > 0 ? "Retry in ≤" + p.retry_s + "s · Click to retry now" : "Disconnected · Click to retry"
-                } catch (err) { panel.phone = "Check phone authorization" }
+                } catch (err) { panel.phoneReady = false; panel.phone = "Check phone authorization" }
             }
         }
     }
@@ -113,7 +125,21 @@ PanelWindow {
                     contentItem: MaterialSymbol { text: "close"; iconSize: 18; color: HudTokens.colMuted; anchors.centerIn: parent }
                 }
             }
+            RowLayout {
+                Layout.fillWidth: true
+                Chip { Layout.fillWidth: true; text: 'Set up'; selected: panel.setupTab; onClicked: panel.setupTab = true }
+                Chip { Layout.fillWidth: true; text: 'Connected'; enabled: panel.linked; selected: !panel.setupTab; onClicked: panel.setupTab = false }
+            }
             PopupRow {
+                visible: panel.setupTab
+                Layout.fillWidth: true
+                iconName: panel.linked ? 'check_circle' : 'refresh'
+                title: panel.linked ? 'View connected devices' : 'Check connection'
+                subtitle: pixel.running || peers.running ? 'Checking…' : panel.linked ? 'Ready to use' : 'Connect via USB, Wi-Fi or Tailscale'
+                onClicked: { if (panel.linked) panel.setupTab = false; else panel.refresh() }
+            }
+            PopupRow {
+                visible: !panel.setupTab && panel.phoneReady
                 Layout.fillWidth: true
                 iconName: "smartphone"; iconColor: HudTokens.colCyan
                 title: "Phone · " + panel.phoneVpn; subtitle: launch.running ? "Connecting…" : panel.phone
@@ -122,12 +148,14 @@ PanelWindow {
             PopupRow {
                 Layout.fillWidth: true
                 iconName: "wifi"; iconColor: HudTokens.colCyan
+                visible: panel.setupTab
                 title: "Pair phone over Wi-Fi"; subtitle: "Pair or update the debugging port"
                 onClicked: panel.setup("pair")
             }
             PopupRow {
                 Layout.fillWidth: true
                 iconName: "wifi_tethering"; iconColor: HudTokens.colCyan
+                visible: panel.setupTab
                 title: "Phone hotspot setup"; subtitle: "Restore after restart with USB"
                 onClicked: panel.setup("hotspot")
             }
@@ -135,13 +163,15 @@ PanelWindow {
             PopupRow {
                 Layout.fillWidth: true
                 iconName: "terminal"; iconColor: HudTokens.colViolet
+                visible: !panel.setupTab && panel.pcReady
                 title: "Desktop terminal"; subtitle: panel.desktop
                 onClicked: panel.terminal("ssh")
             }
             PopupRow {
                 Layout.fillWidth: true
                 iconName: "folder_open"; iconColor: HudTokens.colViolet
-                title: "Desktop files"; subtitle: "SFTP · Desktop"
+                visible: !panel.setupTab && panel.pcReady
+                title: "Desktop files"; subtitle: "SFTP"
                 onClicked: panel.terminal("sftp")
             }
         }

@@ -6,6 +6,8 @@ import Quickshell
 import Quickshell.Services.UPower
 import QtQuick
 import Quickshell.Io
+import Quickshell.Wayland
+import "AcIdlePolicy.js" as AcIdlePolicy
 
 Singleton {
     id: root
@@ -26,8 +28,8 @@ Singleton {
 
     Timer {
         id: sysfsBatteryTimer
-        interval: 3000
-        running: true
+        interval: root.sysfsPercentage < 0 ? 60000 : 3000
+        running: !root.batteryDevice
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -37,16 +39,16 @@ Singleton {
 
     Process {
         id: sysfsBatteryProc
-        command: ["sh", "-c", "echo $(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1) $(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1)"]
+        command: ["sh", "-c", "for b in /sys/class/power_supply/BAT*; do [ -r \"$b/capacity\" ] || exit 0; read -r cap < \"$b/capacity\" && read -r state < \"$b/status\" && printf '%s %s\\n' \"$cap\" \"$state\"; break; done"]
         stdout: SplitParser {
             onRead: data => {
                 const parts = data.trim().split(/\s+/);
                 if (parts.length >= 1 && parts[0].length > 0) {
                     const cap = parseInt(parts[0]);
-                    if (!isNaN(cap)) root.sysfsPercentage = cap;
+                    if (Number.isFinite(cap) && cap >= 0 && cap <= 100) root.sysfsPercentage = cap;
                 }
                 if (parts.length >= 2 && parts[1].length > 0) {
-                    root.sysfsStatus = parts[1].trim();
+                    root.sysfsStatus = parts.slice(1).join(" ");
                 }
             }
         }
@@ -54,11 +56,11 @@ Singleton {
 
     property bool available: batteryDevice !== null || sysfsPercentage >= 0
     property var chargeState: batteryDevice ? batteryDevice.state : (sysfsStatus === "Charging" ? UPowerDeviceState.Charging : UPowerDeviceState.Discharging)
-    property bool isCharging: (chargeState == UPowerDeviceState.Charging) || (sysfsStatus === "Charging")
-    property bool isPluggedNotCharging: (chargeState == UPowerDeviceState.PendingCharge) || (sysfsStatus === "Not charging")
-    property bool isPluggedIn: isCharging || isPluggedNotCharging || (sysfsStatus === "Full")
+    property bool isCharging: chargeState == UPowerDeviceState.Charging
+    property bool isPluggedNotCharging: batteryDevice ? chargeState == UPowerDeviceState.PendingCharge : sysfsStatus === "Not charging"
+    property bool isPluggedIn: isCharging || isPluggedNotCharging || (batteryDevice ? chargeState == UPowerDeviceState.FullyCharged : sysfsStatus === "Full")
     property real percentage: {
-        if (batteryDevice && batteryDevice.percentage > 0) return batteryDevice.percentage;
+        if (batteryDevice && (batteryDevice.percentage > 0 || chargeState == UPowerDeviceState.Empty)) return batteryDevice.percentage;
         if (sysfsPercentage >= 0) return sysfsPercentage / 100.0;
         return UPower.displayDevice?.percentage ?? 1.0;
     }
@@ -68,7 +70,7 @@ Singleton {
     readonly property string chargingStateString: {
         if (!available) return "unknown";
         if (isCharging) return "charging";
-        if (chargeState == UPowerDeviceState.FullyCharged || sysfsStatus === "Full") return "full";
+        if (batteryDevice ? chargeState == UPowerDeviceState.FullyCharged : sysfsStatus === "Full") return "full";
         if (isPluggedNotCharging) return "plugged-not-charging";
         return isPluggedIn ? "plugged-not-charging" : "discharging";
     }
@@ -163,26 +165,51 @@ Singleton {
         if (root.soundEnabled) Audio.playSystemSound("complete");
     }
 
+    readonly property bool acIdleWindow: AcIdlePolicy.isIdleOnAc(idle.isIdle, !!batteryDevice,
+        UPower.onBattery, isPluggedIn, isCharging)
+    readonly property bool acIdleAllowed: AcIdlePolicy.isAllowed(acIdleOptIn.enabled,
+        PowerProfiles.hasPerformanceProfile, PowerProfiles.degradationReason !== PerformanceDegradationReason.None)
+    onAcIdleAllowedChanged: if (!acIdleAllowed) acIdleHold.running = false
+    onAcIdleWindowChanged: {
+        if (!acIdleWindow) acIdleHold.running = false;
+        else if (AcIdlePolicy.canStart(acIdleAllowed, PowerProfiles.profile === PowerProfile.Balanced,
+                                  PowerProfiles.holds.length, acIdleHold.running))
+            acIdleHold.running = true;
+    }
+
+    Connections {
+        target: PowerProfiles
+        function onProfileChanged() {
+            if (PowerProfiles.profile !== PowerProfile.Performance) acIdleHold.running = false;
+        }
+    }
+
+    FileView {
+        id: acIdleOptIn
+        property bool enabled: false
+        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/ink/ac-idle.enabled"
+        preload: true
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: enabled = text().trim() === "ink-ac-idle-v1"
+        onLoadFailed: enabled = false
+    }
+
+    IdleMonitor { id: idle; enabled: acIdleOptIn.enabled; timeout: AcIdlePolicy.idleSeconds }
+
     Process {
-        id: perfBoostProc
-        command: ["bash", "-c", "powerprofilesctl set performance && sleep 5 && powerprofilesctl set balanced"]
+        id: acIdleHold
+        command: ["sh", Quickshell.shellPath("scripts/ink-ac-idle.sh")]
     }
 
     onIsPluggedInChanged: {
         if (!root.available || !root.soundEnabled) return;
         if (isPluggedIn) {
             Audio.playSystemSound("power-plug");
-            if (isPluggedNotCharging) {
-                perfBoostProc.running = true;
-            }
         } else {
             Audio.playSystemSound("power-unplug");
         }
     }
 
-    onIsPluggedNotChargingChanged: {
-        if (root.available && isPluggedNotCharging) {
-            perfBoostProc.running = true;
-        }
-    }
 }

@@ -13,7 +13,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-PanelWindow {
+RailPanel {
     id: root
     visible: GlobalStates.batteryPopupOpen
 
@@ -26,21 +26,13 @@ PanelWindow {
         GlobalStates.batteryPopupOpen = false;
     }
 
-    exclusiveZone: 0
-    implicitWidth: 346
-    implicitHeight: mainContainer.implicitHeight
+    atEnd: true
+    naturalWidth: 346
+    naturalHeight: mainContainer.implicitHeight
     WlrLayershell.namespace: "quickshell:batteryPopup"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
-    anchors {
-        left: true
-        bottom: true
-    }
-    margins {
-        left: 4
-        bottom: 16
-    }
 
     onVisibleChanged: {
         if (visible) {
@@ -196,7 +188,6 @@ PanelWindow {
                     radius: HudTokens.radiusMedium
                     color: ColorUtils.applyAlpha(HudTokens.colBlack, HudTokens.alpha40)
                 }
-
 
                 // Battery level and charge health metrics
                 ColumnLayout {
@@ -462,9 +453,7 @@ PanelWindow {
                 spacing: 6
 
                 StyledText {
-
-                // System power profile switcher
-                text: Translation.tr("Power Profile")
+                    text: Translation.tr("Power Profile")
                     font.family: Typo.value.fontFamily
                     font.pixelSize: Typo.value.pixelSize
                     font.weight: Typo.value.weight
@@ -522,7 +511,6 @@ PanelWindow {
 
                         onClicked: {
                             PowerProfiles.profile = PowerProfile.PowerSaver;
-                            Quickshell.execDetached(["powerprofilesctl", "set", "power-saver"]);
                         }
                     }
 
@@ -573,12 +561,12 @@ PanelWindow {
 
                         onClicked: {
                             PowerProfiles.profile = PowerProfile.Balanced;
-                            Quickshell.execDetached(["powerprofilesctl", "set", "balanced"]);
                         }
                     }
 
                     RippleButton {
                         id: perfBtn
+                        visible: PowerProfiles.hasPerformanceProfile
                         Layout.fillWidth: true
                         implicitHeight: 44
                         buttonRadius: HudTokens.radiusSmall
@@ -624,7 +612,6 @@ PanelWindow {
 
                         onClicked: {
                             PowerProfiles.profile = PowerProfile.Performance;
-                            Quickshell.execDetached(["powerprofilesctl", "set", "performance"]);
                         }
                     }
                 }
@@ -634,6 +621,7 @@ PanelWindow {
 
         Shape {
             id: popupArrow
+            visible: root.dock.dx > 0
             anchors.right: mainContainer.left
             anchors.rightMargin: -1
             rotation: 180

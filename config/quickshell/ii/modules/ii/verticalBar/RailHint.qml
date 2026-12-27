@@ -21,18 +21,18 @@ LazyLoader {
         id: surface
         screen: hint.target.QsWindow.window?.screen ?? Quickshell.screens[0]
         color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         WlrLayershell.namespace: "quickshell:railHint"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
-        anchors { top: true; left: true }
-        margins.left: HudTokens.dockWidth + 7
-        margins.top: {
-            const center = hint.target.mapToItem(null, 0, hint.target.height / 2).y
-            return Math.max(0, Math.round(HudTokens.gapsOut + center - implicitHeight / 2))
-        }
+        readonly property var dock: HudTokens.placement(screen)
+        readonly property point center: hint.target.mapToItem(null, hint.target.width/2, hint.target.height/2)
+        anchors { top: surface.dock.dy >= 0; left: surface.dock.dx >= 0; right: surface.dock.dx < 0; bottom: surface.dock.dy < 0 }
+        margins.left: dock.horizontal ? Math.max(0, Math.min(dock.width-implicitWidth, dock.gap+center.x-implicitWidth/2)) : dock.gap
+        margins.top: !dock.horizontal ? Math.max(0, Math.min(dock.height-implicitHeight, dock.gap+center.y-implicitHeight/2)) : dock.gap
+        margins.right: dock.dx < 0 ? dock.gap : 0
+        margins.bottom: dock.dy < 0 ? dock.gap : 0
         implicitWidth: Math.min(326, Math.ceil(caption.implicitWidth) + 26)
         implicitHeight: 32
         Rectangle {

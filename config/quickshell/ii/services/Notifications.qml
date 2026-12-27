@@ -82,7 +82,8 @@ Singleton {
     property var filePath: Directories.notificationsPath
     property bool updatingList: false
     property list<Notif> list: []
-    property var popupList: list.filter((notif) => notif?.popup);
+    readonly property bool privateView: GlobalStates.conceal
+    property var popupList: privateView ? [] : list.filter((notif) => notif?.popup);
     property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
         || (GlobalStates?.fullscreen ?? false) || (GlobalStates?.recording ?? false)
     property var latestTimeForApp: Object.create(null)
@@ -156,7 +157,7 @@ Singleton {
         return groups;
     }
 
-    property var groupsByAppName: groupsForList(root.list)
+    property var groupsByAppName: groupsForList(root.privateView ? [] : root.list)
     property var popupGroupsByAppName: groupsForList(root.popupList)
     property list<string> appNameList: appNameListForGroups(root.groupsByAppName)
     property list<string> popupAppNameList: appNameListForGroups(root.popupGroupsByAppName)
@@ -194,7 +195,7 @@ Singleton {
 			root.list = [...root.list, newNotifObject];
 
             // Popup
-            if (!root.popupInhibited) {
+            if (!root.popupInhibited && !root.privateView && (!GlobalStates.quietScene || notification.urgency === NotificationUrgency.Critical)) {
                 newNotifObject.popup = true;
                 if (notification.expireTimeout != 0) {
                     newNotifObject.timer = notifTimerComponent.createObject(newNotifObject, {
@@ -208,7 +209,7 @@ Singleton {
             const soundConfig = Config?.options?.notifications?.sound;
             if (soundConfig?.enable && !root.silent
                 && !(soundConfig.mutedApps ?? []).includes(newNotifObject.appName)
-                && !GlobalStates.fullscreen && !GlobalStates.recording) {
+                && !GlobalStates.fullscreen && !GlobalStates.quietScene) {
                 Audio.playSystemSound("message-new-instant");
             }
         }

@@ -12,7 +12,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-PanelWindow {
+RailPanel {
     id: root
     visible: GlobalStates.calendarPopupOpen
 
@@ -20,20 +20,13 @@ PanelWindow {
         GlobalStates.calendarPopupOpen = false;
     }
 
-    exclusiveZone: 0
-    implicitWidth: 366
-    implicitHeight: Math.min(540, mainContainer.implicitHeight)
+    naturalWidth: 366
+    naturalHeight: mainContainer.implicitHeight
     WlrLayershell.namespace: "quickshell:calendarPopup"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
-    anchors {
-        left: true
-    }
-    margins {
-        left: 4
-    }
 
     onVisibleChanged: {
         if (visible) {
@@ -411,6 +404,7 @@ PanelWindow {
 
         Shape {
             id: popupArrow
+            visible: root.dock.dx > 0
             anchors.right: mainContainer.left
             anchors.rightMargin: -1
             rotation: 180

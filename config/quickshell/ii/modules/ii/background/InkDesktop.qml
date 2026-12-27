@@ -10,11 +10,13 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import "../verticalBar/popups" as Panels
 
 Item {
     id: desk
-    readonly property real factor: Math.min(1.18, width / 1640, height / 1030)
-    readonly property string tasks: Quickshell.env("HOME") + "/.local/bin/ink-tasks"
+    readonly property var snapshot: Todo.snapshot
+    readonly property var dock: HudTokens.placement(desk.QsWindow.window?.screen ?? desk)
+    readonly property real factor: Math.max(.01, Math.min(1.18, dock.width / 1640, dock.height / 1030))
     readonly property var player: MprisController.activePlayer
     readonly property var now: DateTime.clock.date
     readonly property string weather: {
@@ -26,69 +28,6 @@ Item {
     readonly property color soft: HudTokens.colDim
     readonly property color accent: HudTokens.accent
     readonly property color ink: HudTokens.cardInk
-    property var snapshot: ({version:"", tasks:[], lists:[], name:"Today", path:""})
-    readonly property var listCommand: [tasks, "--use", snapshot.name]
-    property int removing: -1
-    property bool taskError: false
-    function change(action, number) {
-        if (writer.running || switcher.running) return
-        writer.command = [tasks, "--snapshot", "--use", snapshot.name, action, String(number), snapshot.version]
-        writer.running = true
-        removing = -1
-    }
-    function capture() { Quickshell.execDetached(listCommand.concat(["--quick"])) }
-    function refresh() { refreshNote.restart() }
-    readonly property int taskEditors: (HyprlandData.windowList ?? []).filter(w => w.class === "ink-tasks" || w.initialClass === "ink-tasks").length
-    onTaskEditorsChanged: desk.refresh()
-    function applySnapshot(text) {
-        if (!text.trim()) return
-        try {
-            const data = JSON.parse(text)
-            const switched = data.name !== snapshot.name
-            const listsChanged = JSON.stringify(data.lists) !== JSON.stringify(snapshot.lists)
-            if (!switched && data.version === snapshot.version && !listsChanged) return
-            const scroll = todos.contentY - todos.originY
-            removing = -1
-            snapshot = data
-            if (switched) {
-                taskError = false
-                pad.reply = ""; pad.attachment = ""; prompt.clear()
-            }
-            Qt.callLater(() => {
-                if (switched) todos.positionViewAtBeginning()
-                else todos.contentY = todos.originY + Math.max(0, Math.min(scroll, todos.contentHeight - todos.height))
-                if (switched || listsChanged) tabs.positionViewAtIndex(data.lists.indexOf(data.name), ListView.Contain)
-            })
-        } catch (error) { taskError = true }
-    }
-
-    FileView {
-        id: note
-        path: desk.snapshot.path
-        watchChanges: true
-        onFileChanged: { reload(); desk.refresh() }
-    }
-    FileView {
-        path: Quickshell.env("HOME") + "/Notes/.ink-active"
-        watchChanges: true
-        onFileChanged: { reload(); desk.refresh() }
-    }
-    Timer { id: refreshNote; interval: 45; onTriggered: { if (reader.running || writer.running || switcher.running) restart(); else reader.running = true } }
-    Timer { id: forgetRemove; interval: 3500; onTriggered: desk.removing = -1 }
-    Process {
-        id: reader
-        command: [desk.tasks, "--list"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: if (!writer.running && !switcher.running) desk.applySnapshot(text)
-        }
-    }
-    Process {
-        id: writer
-        stdout: StdioCollector { onStreamFinished: desk.applySnapshot(text) }
-        onExited: code => { desk.taskError = code !== 0; desk.refresh() }
-    }
-
     component LabelText: Text {
         textFormat: Text.PlainText
         color: desk.paper
@@ -143,8 +82,9 @@ Item {
     }
     Item {
         id: left
-        x: HudTokens.dockWidth + Math.round(68*desk.factor); y: Math.round(68*desk.factor)
-        width: 448; height: (desk.height-y)/desk.factor-50
+        x: desk.dock.x + (desk.dock.dx < 0 ? desk.dock.width-(width+68)*desk.factor : 68*desk.factor)
+        y: desk.dock.y + 68*desk.factor
+        width: 448; height: desk.dock.height/desk.factor-118
         scale: desk.factor; transformOrigin: Item.TopLeft
         Row {
             spacing: 11
@@ -165,46 +105,50 @@ Item {
 
         Rectangle {
             id: pad
-            InkDepth { id: padDepth; z: 4; exposed: InkFx.clearDesk && !pad.creating; rounding: pad.radius; tint: desk.accent }
+            InkDepth { id: padDepth; z: 4; exposed: InkFx.clearDesk && !entry.activeFocus && !pad.creating && !composer.activeFocus; rounding: pad.radius; tint: desk.accent }
             transform: [
                 Rotation { origin.x: pad.width/2; origin.y: pad.height/2; axis.x: 1; axis.z: 0; angle: padDepth.pitch },
                 Rotation { origin.x: pad.width/2; origin.y: pad.height/2; axis.y: 1; axis.z: 0; angle: padDepth.yaw }
             ]
             y: 230; width: parent.width
-            height: Math.min((music.active ? music.y : sink.y) - y - 16, 184 + replyBox.height + Math.max(52, desk.snapshot.tasks.length * 40 + desk.snapshot.tasks.filter(t => t.section).length * 42))
+            readonly property int rowsHeight: Todo.list.reduce((h, t) => h + (t.section ? 82 : 40), 0)
+            height: Math.min((music.active ? music.y : sink.y) - y - 16, 120 + footer.height + Math.max(40, rowsHeight))
             Behavior on height { NumberAnimation { duration: Motion.glide; easing.type: Easing.OutQuart } }
             radius: 22; color: desk.ink
-            readonly property int done: desk.snapshot.tasks.filter(t => t.done).length
+            property bool creating: false
+            property bool createPending: false
+            property bool createFailed: false
             property string attachment: ""
             property string reply: ""
-            property bool creating: false
-            function choose(name) {
-                if (!name.trim() || switcher.running || assistant.running || writer.running) return
-                switcher.command = [desk.tasks, "--snapshot", creating ? "--create" : "--select", name.trim()]
-                switcher.running = true
+            readonly property var listCommand: [Quickshell.env("HOME") + "/.local/bin/ink-tasks", "--use", desk.snapshot.name]
+            function createList() {
+                if (createPending || !newName.text.trim()) return
+                createPending = true
+                createFailed = false
+                Todo.request("create", 0, "", newName.text.trim())
             }
-            Process {
-                id: switcher
-                stdout: StdioCollector { onStreamFinished: desk.applySnapshot(text) }
-                onExited: (code, status) => {
-                    if (code === 0) {
-                        pad.creating = false; newName.clear()
-                    } else pad.reply = "Choose a unique name starting with a letter or number."
-                }
-            }
-            function send() {
+            function ask() {
                 if (!prompt.text.trim() || assistant.running || picker.running) return
                 reply = ""
-                assistant.command = desk.listCommand.concat(["--ask", prompt.text.trim(), attachment])
+                assistant.command = listCommand.concat(["--ask", prompt.text.trim(), attachment])
                 assistant.running = true
+            }
+            Connections {
+                target: Todo
+                function onCreateFinished(succeeded) {
+                    if (!pad.createPending) return
+                    pad.createPending = false
+                    pad.createFailed = !succeeded
+                    if (succeeded) pad.creating = false
+                }
             }
             Process {
                 id: picker
-                command: [desk.tasks, "--markdown"]
+                command: pad.listCommand.concat(["--markdown"])
                 stdout: StdioCollector {
                     onStreamFinished: {
-                        if (text.trim()) pad.attachment = JSON.parse(text)
-                        else pad.reply = "Could not open file picker."
+                        try { pad.attachment = JSON.parse(text) }
+                        catch (error) { pad.reply = "Could not open file picker." }
                     }
                 }
             }
@@ -215,25 +159,25 @@ Item {
                         try {
                             const result = JSON.parse(text)
                             pad.reply = result.message
-                            if (result.ok) {
-                                prompt.clear()
-                                desk.taskError = false
-                                desk.refresh()
-                            }
-                        } catch (error) { pad.reply = "Assistant unavailable. Please retry." }
+                            if (result.ok) prompt.clear()
+                        } catch (error) {
+                            pad.reply = "Assistant unavailable. Please retry."
+                        }
+                        Todo.refresh()
                     }
                 }
             }
             RowLayout {
                 x: 14; y: 12; width: parent.width-28; spacing: 4
-                enabled: !assistant.running && !picker.running && !switcher.running && !writer.running
                 ListView {
                     id: tabs
                     visible: !pad.creating
-                    Layout.fillWidth: true; Layout.preferredHeight: 32
+                    Layout.preferredWidth: contentWidth; Layout.minimumWidth: 0
+                    Layout.maximumWidth: 368; Layout.preferredHeight: 32
                     clip: true; orientation: ListView.Horizontal; spacing: 5
                     boundsBehavior: Flickable.StopAtBounds
                     model: desk.snapshot.lists
+                    currentIndex: desk.snapshot.lists.indexOf(desk.snapshot.name)
                     WheelHandler {
                         onWheel: event => tabs.contentX = Math.max(0, Math.min(tabs.contentWidth-tabs.width, tabs.contentX-event.angleDelta.y))
                     }
@@ -250,45 +194,59 @@ Item {
                         }
                         MouseArea {
                             id: tabHit; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: desk.snapshot.name === tab.modelData ? desk.refresh() : pad.choose(tab.modelData)
+                            onClicked: Todo.request('select', 0, '', tab.modelData)
                         }
                     }
                 }
                 TextField {
-                    id: newName; visible: pad.creating; Layout.fillWidth: true
-                    maximumLength: 48; color: desk.paper; placeholderTextColor: desk.soft
-                    placeholderText: "List name · e.g. Final project"
+                    id: newName
+                    visible: pad.creating; Layout.fillWidth: true
+                    readOnly: pad.createPending
+                    placeholderText: "New list name"
+                    color: desk.paper; placeholderTextColor: desk.soft
                     background: Rectangle { radius: 12; color: HudTokens.surfaceStep3 }
-                    onAccepted: pad.choose(text)
-                    Keys.onEscapePressed: { pad.creating = false; clear() }
+                    onAccepted: pad.createList()
+                    Keys.onEscapePressed: if (!pad.createPending) pad.creating = false
                 }
-                Glyph { visible: pad.creating; glyph: "check"; hint: "Create list"; lit: true; onClicked: pad.choose(newName.text) }
                 Glyph {
-                    glyph: pad.creating ? "close" : "add"; hint: pad.creating ? "Cancel" : "New list"
+                    visible: pad.creating; enabled: !pad.createPending && !!newName.text.trim()
+                    glyph: "check"; hint: "Create list"; onClicked: pad.createList()
+                }
+                Glyph {
+                    enabled: !pad.createPending
+                    glyph: pad.creating ? "close" : "add"
+                    hint: pad.creating ? "Cancel" : "New list"
                     onClicked: {
-                        pad.creating = !pad.creating; newName.clear(); pad.reply = ""
+                        pad.creating = !pad.creating
+                        pad.createFailed = false
+                        newName.clear()
                         if (pad.creating) newName.forceActiveFocus()
                     }
                 }
+                Item { visible: !pad.creating; Layout.fillWidth: true }
             }
             RowLayout {
-                x: 20; y: 55; width: parent.width-34; spacing: 6
-                LabelText {
-                    text: "Open checklist"; font.pixelSize: 14; color: desk.accent
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(desk.listCommand) }
+                x: 16; y: 56; width: parent.width - 32
+                TextField {
+                    id: entry
+                    Layout.fillWidth: true
+                    placeholderText: 'Add a task'
+                    color: desk.paper; placeholderTextColor: desk.soft
+                    background: Rectangle {
+                        radius: 12; color: HudTokens.surfaceStep3
+                        border.width: entry.activeFocus ? 1 : 0; border.color: desk.accent
+                    }
+                    onAccepted: { Todo.addTask(text); clear(); forceActiveFocus() }
+                    Keys.onEscapePressed: clear()
                 }
-                LabelText {
-                    Layout.fillWidth: true; horizontalAlignment: Text.AlignRight
-                    text: desk.snapshot.tasks.length + (desk.snapshot.tasks.length === 1 ? " task" : " tasks") + " · " + pad.done + " complete"
-                    color: desk.soft; font.pixelSize: 12
-                }
-                Glyph { glyph: "edit"; hint: "Add a task"; lit: true; onClicked: desk.capture() }
+                Button { visible: !!Todo.removed; text: 'Undo'; onClicked: Todo.undo() }
+                Button { visible: Todo.failed; text: 'Save failed · Reload'; onClicked: { Todo.failed = false; Todo.refresh() } }
             }
             ListView {
                 id: todos
-                anchors.fill: parent; anchors.margins: 14; anchors.topMargin: 98; anchors.bottomMargin: 85 + replyBox.height
+                anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 14
+                y: 98; height: Math.max(0, footer.y - y - 8)
                 clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds
-                reuseItems: true
                 cacheBuffer: 180
                 model: desk.snapshot.tasks
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -303,104 +261,130 @@ Item {
                     }
                     Rectangle {
                     y: chapter.height; width: parent.width; height: 38; radius: 11
-                    color: toggle.containsMouse ? "#11ffffff" : "transparent"
+                    color: toggle.hovered ? "#11ffffff" : "transparent"
                     MaterialSymbol { x: 6; anchors.verticalCenter: parent.verticalCenter; iconSize: 20; color: task.modelData.done ? desk.accent : desk.soft; text: task.modelData.done ? "check_circle" : "radio_button_unchecked" }
                     LabelText {
                         id: taskTitle
                         x: 37; width: parent.width-82; anchors.verticalCenter: parent.verticalCenter
-                        text: task.modelData.text; color: task.modelData.done ? HudTokens.colMuted : desk.paper
+                        visible: !editor.visible
+                        text: task.modelData.content; color: task.modelData.done ? HudTokens.colMuted : desk.paper
                         wrapMode: Text.Wrap; maximumLineCount: 2; height: 38
                         font.strikeout: task.modelData.done
                     }
-                    MouseArea {
-                        id: toggle; anchors.fill: parent; anchors.rightMargin: 42; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        ToolTip.visible: containsMouse && taskTitle.truncated
-                        ToolTip.delay: 450
-                        ToolTip.text: task.modelData.text
-                        onClicked: desk.change("--toggle",task.modelData.line)
-                    }
-                    Glyph {
-                        anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter
-                        lit: desk.removing === task.modelData.line
-                        glyph: lit ? "check" : "delete_outline"; hint: lit ? "Confirm removal" : "Remove task"
-                        onClicked: {
-                            if (lit) desk.change("--remove",task.modelData.line)
-                            else { desk.removing = task.modelData.line; forgetRemove.restart() }
-                        }
-                    }
-                    }
-                }
-            }
-            LabelText {
-                visible: !todos.count; x: (parent.width-width)/2; y: todos.y + (todos.height-height)/2; text: "Add your first task"; color: desk.soft
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: desk.capture() }
-            }
-            Flickable {
-                id: replyBox
-                x: 21; width: parent.width - 42
-                contentWidth: width
-                anchors.bottom: composer.top; anchors.bottomMargin: 6
-                height: pad.reply ? Math.min(100, response.implicitHeight + 8) : 0
-                contentHeight: response.implicitHeight + 8
-                clip: true; boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar {}
-                Text {
-                    id: response
-                    width: parent.width - 12; text: pad.reply; textFormat: Text.PlainText
-                    wrapMode: Text.Wrap; color: desk.paper; font.pixelSize: 14
-                    onTextChanged: replyBox.contentY = 0
-                }
-            }
-            Rectangle {
-                id: composer
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 35
-                x: 14; width: parent.width-28; height: 42; radius: 14
-                color: HudTokens.surfaceStep3
-                border.color: prompt.activeFocus ? desk.accent : "transparent"
-                RowLayout {
-                    anchors.fill: parent; anchors.margins: 5; spacing: 4
-                    Glyph {
-                        glyph: pad.attachment ? "close" : "attach_file"
-                        hint: pad.attachment ? "Detach " + pad.attachment : "Attach Markdown file"
-                        enabled: !assistant.running && !picker.running
-                        onClicked: {
-                            pad.reply = ""
-                            if (pad.attachment) pad.attachment = ""
-                            else picker.running = true
+                    Item {
+                        anchors.fill: parent; anchors.rightMargin: 42; visible: !editor.visible
+                        HoverHandler { id: toggle; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            exclusiveSignals: TapHandler.SingleTap | TapHandler.DoubleTap
+                            onSingleTapped: Todo.request('toggle', task.modelData.line)
+                            onDoubleTapped: {
+                                editor.text = task.modelData.content
+                                editor.visible = true
+                                editor.forceActiveFocus()
+                                editor.selectAll()
+                            }
                         }
                     }
                     TextField {
-                        id: prompt
-                        Layout.fillWidth: true; Layout.minimumWidth: 0
-                        background: null; padding: 0; color: desk.paper; font.pixelSize: 14
-                        placeholderText: assistant.running ? "Thinking…" : "Ask Qwen · Create tasks from this note"
-                        placeholderTextColor: desk.soft; maximumLength: 1000
-                        readOnly: assistant.running
-                        onAccepted: pad.send()
-                        Keys.onEscapePressed: { pad.reply = ""; focus = false }
+                        id: editor
+                        visible: false; x: 36; width: parent.width - 80
+                        color: desk.paper
+                        background: Rectangle { radius: 12; color: HudTokens.surfaceStep3 }
+                        onAccepted: {
+                            if (!text.trim()) return
+                            Todo.request('edit', task.modelData.line, text.trim())
+                            visible = false
+                        }
+                        Keys.onEscapePressed: visible = false
+                        onActiveFocusChanged: if (!activeFocus) visible = false
                     }
                     Glyph {
-                        glyph: "arrow_upward"; hint: "Ask Qwen"; lit: true
-                        enabled: !!prompt.text.trim() && !assistant.running && !picker.running
-                        onClicked: pad.send()
+                        anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter
+                        glyph: 'delete_outline'; hint: 'Remove task'
+                        onClicked: Todo.request('remove', task.modelData.line)
+                    }
                     }
                 }
             }
-            LabelText {
-                x: 21; width: parent.width - 42; anchors.bottom: parent.bottom; anchors.bottomMargin: 10
-                text: assistant.running ? "Working locally · Qwen 2.5" : desk.taskError ? "Note changed · please retry" : desk.removing >= 0 ? "Click the checkmark to remove" : pad.attachment ? "Source · " + pad.attachment.split('/').pop() : "Source · " + desk.snapshot.name + "     /     Super + T for quick add"
-                font.pixelSize: 12; color: desk.soft
+            ColumnLayout {
+                id: footer
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.margins: 14; spacing: 4
+                LabelText {
+                    Layout.fillWidth: true; visible: pad.creating && pad.createFailed
+                    text: "Could not create list. Try a short, unique name."
+                    color: desk.soft
+                }
+                ScrollView {
+                    visible: !!pad.reply; Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(96, response.implicitHeight)
+                    contentWidth: availableWidth; clip: true
+                    LabelText {
+                        id: response
+                        width: parent.width; text: pad.reply; wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                    }
+                }
+                FocusScope {
+                    id: composer
+                    Layout.fillWidth: true; implicitHeight: controls.implicitHeight
+                    RowLayout {
+                        id: controls
+                        anchors.fill: parent; spacing: 4
+                        Glyph {
+                            visible: composer.activeFocus
+                            enabled: !assistant.running && !picker.running
+                            glyph: pad.attachment ? "close" : "attach_file"
+                            hint: pad.attachment ? "Detach " + pad.attachment.split('/').pop() : "Attach Markdown file"
+                            onClicked: {
+                                prompt.forceActiveFocus()
+                                if (pad.attachment) pad.attachment = ""
+                                else picker.running = true
+                            }
+                        }
+                        TextField {
+                            id: prompt
+                            Layout.fillWidth: true; Layout.minimumWidth: 0
+                            placeholderText: assistant.running ? "Thinking…" : "Ask AI"
+                            color: desk.paper; placeholderTextColor: desk.soft
+                            maximumLength: 1000; readOnly: assistant.running
+                            background: Rectangle {
+                                radius: 12; color: composer.activeFocus ? HudTokens.surfaceStep3 : "transparent"
+                            }
+                            onAccepted: pad.ask()
+                            Keys.onEscapePressed: { pad.reply = ""; composer.focus = false }
+                        }
+                        Glyph {
+                            visible: composer.activeFocus
+                            enabled: !!prompt.text.trim() && !assistant.running && !picker.running
+                            glyph: "arrow_upward"; hint: "Ask AI"; onClicked: pad.ask()
+                        }
+                    }
+                }
             }
         }
 
         Loader {
             id: music
+            property bool expanded: false
+            property bool pinned: false
+            property bool lyrics: false
+            function fold() { expanded = false; lyrics = false; pinned = false }
+            onActiveChanged: if (!active) fold()
+            Connections {
+                target: desk.player
+                function onTrackTitleChanged() { if (!music.pinned) music.fold() }
+            }
             visible: active
             anchors.bottom: sink.top; anchors.bottomMargin: 10; width: parent.width
             active: !!desk.player && (!!desk.player.isPlaying || !!desk.player.trackTitle)
             sourceComponent: Rectangle {
-                implicitHeight: 193; radius: 22; color: desk.ink
+                implicitHeight: music.expanded ? Math.min(448, sink.y - pad.y - 228) : 193
+                Behavior on implicitHeight { NumberAnimation { duration: Motion.glide; easing.type: Easing.OutCubic } }
+                radius: HudTokens.radiusLarge; color: desk.ink
                 id: musicCard
+                readonly property real extra: Math.max(0, height - 193)
+                readonly property bool showPage: music.expanded && extra > 140
                 border.width: 1; border.color: HudTokens.edge
                 InkDepth { id: musicDepth; z: 4; exposed: InkFx.clearDesk && !!desk.player?.isPlaying; rounding: musicCard.radius; tint: desk.accent; strength: 4; edgeLight: false }
                 transform: [
@@ -413,20 +397,48 @@ Item {
                     sourceComponent: InkEdge { tint: desk.accent }
                 }
                 ClippingRectangle {
-                    x: 18; y: 16; width: 84; height: 84; radius: 15; color: HudTokens.surfaceStep3
+                    width: music.lyrics ? 84 : 84 + musicCard.extra * .58
+                    height: width; x: 18 + (width - 84) * .62; y: 16
+                    radius: HudTokens.radiusLarge; color: HudTokens.surfaceStep3
                     MaterialSymbol { anchors.centerIn: parent; text: "music_note"; color: desk.accent; iconSize: 32 }
-                    Image { id: inkCover; anchors.fill: parent; source: Appearance.coverSource; sourceSize: Qt.size(168,168); fillMode: Image.PreserveAspectCrop; asynchronous: true
+                    Image { id: inkCover; anchors.fill: parent; source: desk.player?.trackArtUrl ?? ""; sourceSize: music.expanded ? Qt.size(512,512) : Qt.size(168,168); fillMode: Image.PreserveAspectCrop; asynchronous: true
                         transform: InkFlip { cover: inkCover; playing: !!desk.player?.isPlaying }
                     }
+                    TapHandler { onTapped: music.expanded ? music.fold() : music.expanded = true }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                }
+                Glyph {
+                    x: parent.width - 48; y: 16
+                    glyph: music.expanded ? 'unfold_less' : 'unfold_more'
+                    hint: music.expanded ? 'Collapse player' : 'Expand player'
+                    onClicked: { if (music.expanded) music.fold(); else music.expanded = true }
                 }
                 Column {
-                    x: 120; y: 21; width: parent.width-140; spacing: 6
+                    visible: musicCard.showPage; x: parent.width - 48; y: 56; spacing: 8
+                    Glyph { glyph: 'push_pin'; hint: 'Keep expanded on track change'; lit: music.pinned; onClicked: music.pinned = !music.pinned }
+                    Glyph { glyph: 'lyrics'; hint: 'Lyrics'; lit: music.lyrics; visible: Effects.lyricsPanel; onClicked: music.lyrics = !music.lyrics }
+                    Glyph {
+                        glyph: 'devices'; hint: 'Next player'; visible: MprisController.players.length > 1
+                        onClicked: {
+                            const p = MprisController.players
+                            MprisController.setActivePlayer(p[(p.indexOf(desk.player)+1) % p.length])
+                        }
+                    }
+                }
+                Loader {
+                    x: 112; y: 16; width: parent.width - 172; height: musicCard.extra - 12
+                    active: musicCard.showPage && music.lyrics && !GlobalStates.screenLocked && !GlobalStates.fullscreen
+                    sourceComponent: Panels.LyricsPanel { onDismissRequested: music.lyrics = false }
+                }
+                Column {
+                    x: 120 - Math.min(100, musicCard.extra); y: 21 + musicCard.extra
+                    width: parent.width - x - 56; spacing: 6
                     LabelText { width: parent.width; font.pixelSize: 18; font.weight: Font.DemiBold; text: desk.player?.trackTitle || "Now playing" }
                     LabelText { width: parent.width; text: desk.player?.trackArtist || ""; color: desk.accent }
                     LabelText { width: parent.width; font.pixelSize: 12; text: desk.player?.trackAlbum || ""; color: desk.soft }
                 }
                 MouseArea {
-                    id: seek; x: 20; y: 105; height: 24; width: parent.width-40
+                    id: seek; x: 20; y: parent.height - 88; height: 24; width: parent.width-40
                     enabled: !!desk.player?.canSeek && desk.player.length > 0
                     cursorShape: Qt.PointingHandCursor
                     onClicked: event => desk.player.position = Math.max(0,Math.min(1,event.x/width))*desk.player.length
@@ -436,7 +448,7 @@ Item {
                     }
                 }
                 Row {
-                    y: 137; anchors.horizontalCenter: parent.horizontalCenter; spacing: 26
+                    y: parent.height - 56; anchors.horizontalCenter: parent.horizontalCenter; spacing: 26
                     Glyph { glyph: "shuffle"; hint: "Shuffle"; enabled: MprisController.shuffleSupported; lit: MprisController.hasShuffle; onClicked: MprisController.setShuffle(!MprisController.hasShuffle) }
                     Glyph { glyph: "skip_previous"; hint: "Previous"; enabled: MprisController.canGoPrevious; onClicked: MprisController.previous() }
                     Glyph { glyph: MprisController.isPlaying ? "pause" : "play_arrow"; hint: "Play / pause"; enabled: MprisController.canTogglePlaying; lit: true; onClicked: MprisController.togglePlaying() }
@@ -457,8 +469,11 @@ Item {
     }
     InkTelemetry {
         id: monitor
-        anchors.right: parent.right; anchors.rightMargin: 48*desk.factor
-        anchors.bottom: parent.bottom; anchors.bottomMargin: 50*desk.factor
-        scale: desk.factor; transformOrigin: Item.BottomRight
+        visible: !GlobalStates.economize && !GlobalStates.conceal
+        anchors.right: desk.dock.dx < 0 ? undefined : parent.right
+        anchors.left: desk.dock.dx < 0 ? parent.left : undefined
+        anchors.rightMargin: 48*desk.factor; anchors.leftMargin: 48*desk.factor
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 50*desk.factor + (desk.dock.dy < 0 ? desk.dock.zone : 0)
+        scale: desk.factor; transformOrigin: desk.dock.dx < 0 ? Item.BottomLeft : Item.BottomRight
     }
 }

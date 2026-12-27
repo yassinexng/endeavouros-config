@@ -13,7 +13,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-PanelWindow {
+RailPanel {
     id: root
     visible: GlobalStates.mediaPopupOpen
 
@@ -21,31 +21,14 @@ PanelWindow {
         GlobalStates.mediaPopupOpen = false;
     }
 
-    exclusiveZone: 0
     readonly property bool showLyrics: GlobalStates.lyricsPanelOpen && Effects.lyricsPanel && MprisController.activePlayer !== null
-    implicitWidth: (showLyrics ? 628 : 340) + 8
-    implicitHeight: mainContainer.implicitHeight
+    naturalWidth: 348
+    naturalHeight: mainContainer.implicitHeight
     WlrLayershell.namespace: "quickshell:mediaPopup"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
-    Behavior on implicitWidth {
-        NumberAnimation {
-            duration: Effects.duration(140)
-            easing.type: Easing.OutQuart
-        }
-    }
-
-    anchors {
-        left: true
-        top: true
-    }
-    margins {
-        left: 4
-        // The album sits above the centered clock: half clock + gap + half album.
-        top: Math.max(8, Math.round((root.screen.height - root.implicitHeight) / 2) - (36 + 9 + 23))
-    }
 
     onVisibleChanged: {
         if (visible) {
@@ -95,7 +78,7 @@ PanelWindow {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: root.showLyrics ? 628 : 340
+        width: 340
         radius: HudTokens.radiusLarge
         color: ColorUtils.applyAlpha(HudTokens.colBackground, HudTokens.alpha88)
         border.width: 1
@@ -130,7 +113,7 @@ PanelWindow {
             color: ColorUtils.applyAlpha(HudTokens.colBlack, HudTokens.alpha40)
         }
 
-        RowLayout {
+        ColumnLayout {
             id: mainRow
             anchors {
                 top: parent.top
@@ -186,6 +169,44 @@ PanelWindow {
                 }
 
 
+                // clientd actions: available even without an MPRIS player.
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 6
+                    spacing: 6
+                    Repeater {
+                        model: ["Open clientd", "clientd lyrics"]
+                        delegate: AbstractButton {
+                            id: launchClientd
+                            required property int index
+                            required property string modelData
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 34
+                            text: modelData
+                            Accessible.name: text
+                            hoverEnabled: true
+                            background: Rectangle {
+                                radius: HudTokens.radiusMedium
+                                color: launchClientd.down || launchClientd.hovered || launchClientd.visualFocus
+                                    ? HudTokens.colSurfaceHigh : HudTokens.surfaceStep2
+                            }
+                            contentItem: Text {
+                                text: launchClientd.text
+                                color: launchClientd.index === 0 ? HudTokens.colCyan : HudTokens.colText
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            onClicked: {
+                                Quickshell.execDetached(index === 0 ? ["clientd"] : ["clientd", "lyrics"])
+                                root.hide()
+                            }
+                        }
+                    }
+                }
                 // Album wallpaper sync: tint + wallpaper follow the playing cover.
                 RowLayout {
                     Layout.fillWidth: true
@@ -260,14 +281,15 @@ PanelWindow {
                 active: root.visible && root.showLyrics
                 visible: active
                 sourceComponent: LyricsPanel {}
-                Layout.preferredWidth: 280
-                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.preferredHeight: cardLayout.implicitHeight
             }
         }
     }
 
     Shape {
         id: popupArrow
+        visible: root.dock.dx > 0
         anchors.right: mainContainer.left
         anchors.rightMargin: -1
         rotation: 180

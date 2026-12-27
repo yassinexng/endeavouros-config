@@ -10,7 +10,7 @@ MouseArea {
     id: root
     required property var fileModelData
     property bool isDirectory: fileModelData.fileIsDir
-    property bool useThumbnail: Images.isValidImageByName(fileModelData.fileName)
+    property bool useThumbnail: !isDirectory && Images.isValidImageByName(fileModelData.fileName)
 
     property alias colBackground: background.color
     property alias colText: wallpaperItemName.color
@@ -55,7 +55,7 @@ MouseArea {
 
                 Loader {
                     id: thumbnailShadowLoader
-                    active: thumbnailImageLoader.active && thumbnailImageLoader.item.status === Image.Ready
+                    active: Effects.depthShadow && !Effects.reduceMotion && thumbnailImageLoader.item?.status === Image.Ready
                     anchors.fill: thumbnailImageLoader
                     sourceComponent: StyledRectangularShadow {
                         target: thumbnailImageLoader
@@ -68,38 +68,12 @@ MouseArea {
                     id: thumbnailImageLoader
                     anchors.fill: parent
                     active: root.useThumbnail
-                    sourceComponent: ThumbnailImage {
-                        id: thumbnailImage
-                        generateThumbnail: false
-                        sourcePath: fileModelData.filePath
-
-                        sourceSize.width: 256
-                        sourceSize.height: 256
-                        cache: true
-                        fillMode: Image.PreserveAspectCrop
+                    sourceComponent: WallpaperPreview {
+                        fileUrl: root.fileModelData.fileURL
+                        modified: root.fileModelData.fileModified
+                        fileSize: root.fileModelData.fileSize
+                        revision: Wallpapers.previewRevision
                         clip: true
-
-                        onStatusChanged: {
-                            if (status === Image.Error && source != Qt.resolvedUrl(sourcePath)) {
-                                source = Qt.resolvedUrl(sourcePath);
-                            }
-                        }
-
-                        Connections {
-                            target: Wallpapers
-                            function onThumbnailGenerated(directory) {
-                                if (FileUtils.parentDirectory(thumbnailImage.sourcePath) !== FileUtils.trimFileProtocol(directory)) return;
-                                if (thumbnailImage.source != thumbnailImage.thumbnailPath) {
-                                    thumbnailImage.source = thumbnailImage.thumbnailPath;
-                                }
-                            }
-                            function onThumbnailGeneratedFile(filePath) {
-                                if (Qt.resolvedUrl(thumbnailImage.sourcePath) !== Qt.resolvedUrl(filePath)) return;
-                                if (thumbnailImage.source != thumbnailImage.thumbnailPath) {
-                                    thumbnailImage.source = thumbnailImage.thumbnailPath;
-                                }
-                            }
-                        }
 
                         layer.enabled: true
                         layer.effect: OpacityMask {

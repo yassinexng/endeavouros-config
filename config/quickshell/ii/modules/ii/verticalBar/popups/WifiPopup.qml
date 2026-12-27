@@ -13,7 +13,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-PanelWindow {
+RailPanel {
     id: root
     property string activePasswordSsid: ""
     visible: GlobalStates.wifiPopupOpen
@@ -23,21 +23,13 @@ PanelWindow {
         GlobalStates.wifiPopupOpen = false;
     }
 
-    exclusiveZone: 0
-    implicitWidth: 386
-    implicitHeight: Math.min(600, mainContainer.implicitHeight)
+    atEnd: true
+    naturalWidth: 386
+    naturalHeight: mainContainer.implicitHeight
     WlrLayershell.namespace: "quickshell:wifiPopup"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
-    anchors {
-        left: true
-        bottom: true
-    }
-    margins {
-        left: 4
-        bottom: 16
-    }
 
     onVisibleChanged: {
         if (visible) {
@@ -1015,6 +1007,7 @@ PanelWindow {
 
         Shape {
             id: popupArrow
+            visible: root.dock.dx > 0
             anchors.right: mainContainer.left
             anchors.rightMargin: -1
             rotation: 180

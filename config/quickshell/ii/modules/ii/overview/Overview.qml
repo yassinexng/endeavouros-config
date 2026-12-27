@@ -30,15 +30,15 @@ Scope {
         property string searchingText: ""
         readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
         property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
-        visible: GlobalStates.overviewOpen
+        visible: GlobalStates.overviewOpen || columnLayout.opacity > 0
 
         WlrLayershell.namespace: "quickshell:overview"
         WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         color: "transparent"
 
         mask: Region {
-            item: GlobalStates.overviewOpen ? columnLayout : null
+            item: columnLayout
         }
 
         anchors {
@@ -53,6 +53,7 @@ Scope {
             function onOverviewOpenChanged() {
                 if (!GlobalStates.overviewOpen) {
                     overviewScope.workspaceMode = false
+                    Qt.callLater(() => { if (!GlobalStates.overviewOpen) searchWidget.cancelSearch() })
                     searchWidget.disableExpandAnimation();
                     overviewScope.dontAutoCancelSearch = false;
                     GlobalFocusGrab.dismiss();
@@ -61,7 +62,7 @@ Scope {
                         searchWidget.cancelSearch();
                     }
                     GlobalFocusGrab.addDismissable(panelWindow);
-                    Qt.callLater(() => { if (GlobalStates.overviewOpen) searchWidget.focusSearchInput() })
+                    searchWidget.focusSearchInput()
                 }
             }
         }
@@ -82,7 +83,10 @@ Scope {
 
         Column {
             id: columnLayout
-            visible: GlobalStates.overviewOpen
+            enabled: GlobalStates.overviewOpen
+            opacity: enabled ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
+            transform: Translate { y: (1 - columnLayout.opacity) * 8 }
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -90,8 +94,7 @@ Scope {
             }
             spacing: 0
             transformOrigin: Item.Top
-            scale: GlobalStates.overviewOpen ? 1 : 0.97
-            Behavior on scale { NumberAnimation { duration: Motion.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.expressiveCurve } }
+            scale: 0.97 + opacity * 0.03
 
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape) {

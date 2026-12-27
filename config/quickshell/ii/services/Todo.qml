@@ -1,86 +1,84 @@
 pragma Singleton
-pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Io
 
-import qs.modules.common
-import Quickshell;
-import Quickshell.Io;
-import QtQuick;
-
-/**
- * Simple to-do list manager.
- * Each item is an object with "content" and "done" properties.
- */
 Singleton {
     id: root
-    property var filePath: Directories.todoPath
-    property var list: []
+    property var snapshot: ({name: 'Today', version: '', lists: [], tasks: [], path: ''})
+    readonly property var list: snapshot.tasks
+    property var removed: null
+    property bool failed: false
+    property var queue: []
+    property bool busy: false
+    signal createFinished(bool succeeded)
+    readonly property string script: Quickshell.shellPath('scripts/ink_tasks.py')
 
-    function addItem(item) {
-        list.push(item)
-        // Reassign to trigger onListChanged
-        root.list = list.slice(0)
-        todoFileView.setText(JSON.stringify(root.list))
+    function request(action, line = 0, title = '', name = snapshot.name) {
+        queue.push([action, name, snapshot.version, String(line), title])
+        runNext()
     }
-
-    function addTask(desc) {
-        const item = {
-            "content": desc,
-            "done": false,
-        }
-        addItem(item)
+    function runNext() {
+        if (busy || !queue.length) return
+        busy = true
+        worker.command = ['python3', '-I', script].concat(queue.shift())
+        worker.running = true
     }
-
-    function markDone(index) {
-        if (index >= 0 && index < list.length) {
-            list[index].done = true
-            // Reassign to trigger onListChanged
-            root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
-        }
+    function refresh() { request('list') }
+    function addTask(text) { if (text.trim()) request('add', 0, text.trim()) }
+    function markDone(i) { if (!list[i].done) request('toggle', list[i].line) }
+    function markUnfinished(i) { if (list[i].done) request('toggle', list[i].line) }
+    function deleteItem(i) { request('remove', list[i].line) }
+    function undo() {
+        if (removed) request('undo', removed.line, removed.raw)
+        removed = null
     }
-
-    function markUnfinished(index) {
-        if (index >= 0 && index < list.length) {
-            list[index].done = false
-            // Reassign to trigger onListChanged
-            root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
-        }
-    }
-
-    function deleteItem(index) {
-        if (index >= 0 && index < list.length) {
-            list.splice(index, 1)
-            // Reassign to trigger onListChanged
-            root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
-        }
-    }
-
-    function refresh() {
-        todoFileView.reload()
-    }
-
-    Component.onCompleted: {
-        refresh()
-    }
-
-    FileView {
-        id: todoFileView
-        path: Qt.resolvedUrl(root.filePath)
-        onLoaded: {
-            const fileContents = todoFileView.text()
-            root.list = JSON.parse(fileContents)
-            console.log("[To Do] File loaded")
-        }
-        onLoadFailed: (error) => {
-            if(error == FileViewError.FileNotFound) {
-                console.log("[To Do] File not found, creating new file.")
-                root.list = []
-                todoFileView.setText(JSON.stringify(root.list))
-            } else {
-                console.log("[To Do] Error loading file: " + error)
+    Component.onCompleted: refresh()
+    Timer { id: expiry; interval: 5000; onTriggered: root.removed = null }
+    Process {
+        id: worker
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const next = JSON.parse(text)
+                    const prev = root.snapshot
+                    if (next.version !== prev.version || next.name !== prev.name) {
+                        root.removed = next.undo
+                        if (next.undo) expiry.restart()
+                        root.snapshot = next
+                    } else if (JSON.stringify(next.lists) !== JSON.stringify(prev.lists)) {
+                        root.snapshot = next
+                    }
+                    if (worker.command[3] !== 'list') root.failed = false
+                    if (worker.command[3] === 'create') root.createFinished(true)
+                } catch (error) {
+                    if (worker.command[3] === 'create') {
+                        root.createFinished(false)
+                    } else {
+                        root.failed = true
+                        if (worker.command[3] !== 'list') root.refresh()
+                    }
+                }
             }
         }
+        onExited: {
+            root.busy = false
+            Qt.callLater(root.runNext)
+        }
+    }
+    FileView {
+        path: root.snapshot.path
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            if (text() !== root.snapshot.source) root.refresh()
+        }
+        onLoadFailed: if (root.snapshot.tasks.length) root.refresh()
+    }
+    FileView {
+        path: Quickshell.env('HOME') + '/Notes/.ink-active'
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: if (text().trim() !== root.snapshot.name) root.refresh()
     }
 }

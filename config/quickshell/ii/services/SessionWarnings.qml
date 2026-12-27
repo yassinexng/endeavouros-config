@@ -5,6 +5,7 @@ import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 
 Singleton {
     id: root
@@ -17,8 +18,6 @@ Singleton {
         downloadRunning = false;
         detectPackageManagerProc.running = false;
         detectPackageManagerProc.running = true;
-        detectDownloadProc.running = false;
-        detectDownloadProc.running = true;
     }
 
     Process {
@@ -31,9 +30,11 @@ Singleton {
 
     Process {
         id: detectDownloadProc
-        command: ["bash", "-c", "pidof curl wget aria2c yt-dlp || ls ~/Downloads | grep -E '\.crdownload$|\.part$'"]
-        onExited: (exitCode, exitStatus) => {
-            root.downloadRunning = (exitCode === 0);
+        command: ["python3", "-u", Quickshell.shellPath('scripts/active_download.py')]
+        running: GlobalStates.sessionOpen
+        stdout: SplitParser {
+            onRead: line => root.downloadRunning = GlobalStates.sessionOpen && line === 'active'
         }
+        onExited: root.downloadRunning = false
     }
 }

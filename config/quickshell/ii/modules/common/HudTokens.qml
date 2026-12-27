@@ -2,40 +2,59 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.modules.common
+import "InkPlacement.js" as Placement
 
 Singleton {
     id: root
 
-    // Blue-black glass, warm paper and a highlight sampled from the wallpaper.
-    // While music plays, the album art takes over (see Appearance.qml).
+    // Runtime samples from Appearance; mode changes never modify the samplers.
     property color wallTint: "#68b6be"
     property color musicTint: "#68b6be"
     property bool albumSync: true
     property bool musicActive: false
-    readonly property color dominant: musicActive ? musicTint : wallTint
+    property string themeMode: "dynamic"
+    function setThemeMode(mode: string): bool {
+        if (mode !== "fixed" && mode !== "wallpaper" && mode !== "dynamic") return false
+        themeMode = mode
+        return true
+    }
+    readonly property bool fixedTheme: themeMode === "fixed"
+    readonly property color dominant: fixedTheme ? BaseTokens.colCyan
+        : themeMode === "dynamic" && albumSync && musicActive ? musicTint : wallTint
     readonly property real hue: Math.max(0, dominant.hslHue)
     readonly property real chroma: Math.min(0.65, dominant.hslSaturation * 1.2)
-    readonly property color accent: Qt.hsla(hue, chroma, 0.78, 1)
-    readonly property color colBackground: Qt.hsla(hue, chroma * 0.80, 0.085, 1)
-    readonly property color colSurfaceHigh: Qt.hsla(hue, chroma * 0.58, 0.235, 1)
+    readonly property color accent: fixedTheme ? BaseTokens.colCyan : Qt.hsla(hue, chroma, 0.78, 1)
+    readonly property color colBackground: fixedTheme ? BaseTokens.colBackground : Qt.hsla(hue, chroma * 0.80, 0.085, 1)
+    readonly property color colSurfaceHigh: fixedTheme ? BaseTokens.colSurfaceHigh : Qt.hsla(hue, chroma * 0.58, 0.235, 1)
     readonly property color sidebarTint: Qt.rgba(accent.r, accent.g, accent.b, 0.13)
-    readonly property color colNeutral: "#d1dde5"
-    readonly property color colText: "#e5edf3"
-    readonly property color colMuted: "#98a9b9"
+    readonly property color colNeutral: fixedTheme ? BaseTokens.colNeutral : "#d1dde5"
+    readonly property color colText: fixedTheme ? BaseTokens.colText : "#e5edf3"
+    readonly property color colMuted: fixedTheme ? BaseTokens.colNeutral : "#98a9b9"
     readonly property color colCyan: accent
-    readonly property color colViolet: "#c6c6ed"
-    readonly property color colPink: "#ff897b"
-    readonly property color colBlue: "#97c9ed"
-    readonly property color colWhite: "#fffaf0"
-    readonly property color colDim: "#afc0cc"
-    readonly property color colTextHigh: "#f7f5ee"
-    readonly property color colBlack: "#000000"
+    readonly property color colViolet: fixedTheme ? BaseTokens.colViolet : "#c6c6ed"
+    readonly property color colPink: fixedTheme ? BaseTokens.colPink : "#ff897b"
+    readonly property color colBlue: fixedTheme ? BaseTokens.colBlue : "#97c9ed"
+    readonly property color colWhite: fixedTheme ? BaseTokens.colWhite : "#fffaf0"
+    readonly property color colDim: fixedTheme ? BaseTokens.colDim : "#afc0cc"
+    readonly property color colTextHigh: fixedTheme ? BaseTokens.colTextHigh : "#f7f5ee"
+    readonly property color colBlack: BaseTokens.colBlack
 
-    readonly property color surfaceStep1: Qt.hsla(hue, chroma * 0.70, 0.12, 1)
-    readonly property color surfaceStep2: Qt.hsla(hue, chroma * 0.64, 0.15, 1)
-    readonly property color surfaceStep3: Qt.hsla(hue, chroma * 0.60, 0.19, 1)
-    readonly property color cardInk: Qt.hsla(hue, chroma * 0.68, 0.095, 0.93)
+    readonly property color surfaceStep1: fixedTheme ? BaseTokens.surfaceStep1 : Qt.hsla(hue, chroma * 0.70, 0.12, 1)
+    readonly property color surfaceStep2: fixedTheme ? BaseTokens.surfaceStep2 : Qt.hsla(hue, chroma * 0.64, 0.15, 1)
+    readonly property color surfaceStep3: fixedTheme ? BaseTokens.surfaceStep3 : Qt.hsla(hue, chroma * 0.60, 0.19, 1)
+    readonly property color cardInk: fixedTheme ? Qt.alpha(colBackground, 0.93) : Qt.hsla(hue, chroma * 0.68, 0.095, 0.93)
     readonly property color edge: Qt.rgba(accent.r, accent.g, accent.b, 0.19)
+
+    readonly property color roleBackground: colBackground
+    readonly property color roleSurface: surfaceStep1
+    readonly property color roleRaised: surfaceStep2
+    readonly property color roleFloating: colSurfaceHigh
+    readonly property color roleText: colText
+    readonly property color roleMuted: colMuted
+    readonly property color roleFocus: colViolet
+    readonly property color roleDestructive: colPink
+    readonly property color roleDisabled: fixedTheme ? BaseTokens.colMuted : colMuted
 
     readonly property real alpha4: 0.04
     readonly property real alpha8: 0.08
@@ -76,6 +95,10 @@ Singleton {
 
     readonly property int dockWidth: 54
     readonly property int dockExclusiveZone: 54
+    function placement(screen) {
+        const edge = Config.monitors[screen?.name]?.inkEdge ?? Config.options.bar.inkEdge
+        return Placement.place(screen, edge, dockExclusiveZone, gapsOut + 1)
+    }
 
     readonly property int gapsIn: 6
     readonly property int gapsOut: 12

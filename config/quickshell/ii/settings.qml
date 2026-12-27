@@ -14,6 +14,7 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.ii.verticalBar.popups as Panels
 import qs.modules.common.functions as CF
 
 ApplicationWindow {
@@ -23,6 +24,11 @@ ApplicationWindow {
     property real contentPadding: 8
     property bool showNextTime: false
     property var pages: [
+        {
+            name: "Studio",
+            icon: "tune",
+            component: "modules/settings/InkStudio.qml"
+        },
         {
             name: Translation.tr("Quick"),
             icon: "instant_mix",
@@ -69,7 +75,7 @@ ApplicationWindow {
 
     visible: true
     onClosing: Qt.quit()
-    title: "illogical-impulse Settings"
+    title: "Inkit Settings"
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()
@@ -80,7 +86,7 @@ ApplicationWindow {
     minimumHeight: 500
     width: 1100
     height: 750
-    color: Appearance.m3colors.m3background
+    color: HudTokens.colBackground
 
     ColumnLayout {
         anchors {
@@ -123,7 +129,7 @@ ApplicationWindow {
                     leftMargin: 12
                 }
                 color: Appearance.colors.colOnLayer0
-                text: Translation.tr("Settings")
+                text: Translation.tr("Inkit Settings")
                 font {
                     family: Appearance.font.family.title
                     pixelSize: Appearance.font.pixelSize.title
@@ -230,7 +236,7 @@ ApplicationWindow {
             Rectangle { // Content container
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: Appearance.m3colors.m3surfaceContainerLow
+                color: root.currentPage === 0 ? HudTokens.surfaceStep1 : Appearance.m3colors.m3surfaceContainerLow
                 radius: Appearance.rounding.windowRounding - root.contentPadding
 
                 Loader {

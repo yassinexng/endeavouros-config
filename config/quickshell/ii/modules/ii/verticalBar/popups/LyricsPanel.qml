@@ -14,6 +14,7 @@ import qs.modules.common.functions
 
 Rectangle {
     id: root
+    signal dismissRequested()
 
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
     readonly property string title: (activePlayer?.trackTitle ?? "").trim()
@@ -64,7 +65,7 @@ Rectangle {
             property string key
             Component.onCompleted: {
                 key = root.trackKey;
-                exec([Quickshell.env("HOME") + "/.config/quickshell/ii/scripts/media/fetch_lyrics.py",
+                exec(["python3", Quickshell.shellPath("scripts/media/fetch_lyrics.py"),
                       root.artist, root.title, String(root.seconds), "--stdout"]);
             }
             stdout: StdioCollector {
@@ -166,7 +167,7 @@ Rectangle {
                     iconSize: 14
                     color: HudTokens.colText
                 }
-                onClicked: GlobalStates.lyricsPanelOpen = false
+                onClicked: { root.dismissRequested(); GlobalStates.lyricsPanelOpen = false }
             }
         }
 

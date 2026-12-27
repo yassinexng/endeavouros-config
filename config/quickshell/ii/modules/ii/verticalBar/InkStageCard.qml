@@ -48,7 +48,8 @@ MouseArea {
     property real hover: containsMouse ? 1 : 0
     required property real entry
     opacity: entry
-    transform: Translate { x: -22*(1-card.entry) }
+    required property var dock
+    transform: Translate { x: -22*card.dock.dx*(1-card.entry); y: -22*card.dock.dy*(1-card.entry) }
     Behavior on hover { NumberAnimation { duration: 72; easing.type: Easing.OutCubic } }
     Item {
         id: stack

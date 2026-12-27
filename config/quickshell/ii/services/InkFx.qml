@@ -38,8 +38,18 @@ Singleton {
     function load() {}
     IpcHandler {
         target: "inkFx"
+        function adapterPalette(): string {
+            return JSON.stringify({background: HudTokens.roleBackground.toString(),
+                surface: HudTokens.roleFloating.toString(), text: HudTokens.roleText.toString(),
+                accent: HudTokens.accent.toString(), focus: HudTokens.roleFocus.toString(),
+                muted: HudTokens.roleMuted.toString(), radius: HudTokens.radiusMedium,
+                gapIn: HudTokens.gapsIn, gapOut: HudTokens.gapsOut})
+        }
         function palette(): string {
-            return JSON.stringify({dominant: HudTokens.dominant.toString(), wall: HudTokens.wallTint.toString(), music: HudTokens.musicActive, sync: HudTokens.albumSync, album: HudTokens.musicTint.toString(), accent: HudTokens.accent.toString(), sidebar: HudTokens.colBackground.toString()})
+            return JSON.stringify({mode: HudTokens.themeMode, dominant: HudTokens.dominant.toString(), wall: HudTokens.wallTint.toString(), music: HudTokens.musicActive, sync: HudTokens.albumSync, album: HudTokens.musicTint.toString(), accent: HudTokens.accent.toString(), sidebar: HudTokens.colBackground.toString()})
+        }
+        function theme(mode: string): string {
+            return HudTokens.setThemeMode(mode) ? palette() : "Unknown theme: use fixed, wallpaper or dynamic"
         }
         function status(): string { return JSON.stringify({master:fx.master,flags:fx.flags,allowed:fx.allowed,clearDesk:fx.clearDesk}) }
         function set(name: string, value: bool): string {

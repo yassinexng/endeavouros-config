@@ -7,8 +7,8 @@ import Quickshell.Hyprland
 import qs
 import qs.services
 import qs.modules.common
+import "../../common/InkPlacement.js" as Placement
 
-// Linux Mission Control: animated workspace overview with live window previews.
 Scope {
     id: stage
     InkStageMotion { id: motion }
@@ -32,7 +32,12 @@ Scope {
         expire.restart()
     }
     readonly property int current: Hyprland.focusedMonitor?.activeWorkspace?.id ?? -1
-    readonly property bool available: InkFx.on('stage') && current > 0 && GlobalStates.barOpen
+    // Motion policy gates the flight, not access to the workspace selector.
+    readonly property bool available: InkFx.flags.stage && current > 0 && GlobalStates.barOpen
+        && GlobalStates.startupReady && !GlobalStates.screenLocked && !GlobalStates.sessionOpen
+        && !GlobalStates.recording && Config.options.scene.mode !== 'Presentation'
+        && !GlobalStates.overviewOpen && !GlobalStates.wallpaperSelectorOpen && !GlobalStates.regionSelectorOpen
+        && Config.barScreens().some(s => s.name === Hyprland.focusedMonitor?.name)
         && !GlobalStates.overlayOpen && !GlobalStates.sidebarRightOpen && !GlobalStates.sidebarLeftOpen
         && !GlobalStates.mediaControlsOpen && !GlobalStates.mediaPopupOpen && !GlobalStates.volumePopupOpen
         && !GlobalStates.wifiPopupOpen && !GlobalStates.bluetoothPopupOpen && !GlobalStates.calendarPopupOpen
@@ -153,7 +158,7 @@ Scope {
         // Keep already captured textures during rapid workspace changes.
         if (fresh.length !== groups.length || fresh.some((g,i) => g.address !== groups[i].address || g.count !== groups[i].count || g.id !== groups[i].id)) groups = fresh
         selection = Math.max(0,groups.findIndex(g => g.id === current))
-        page = Math.floor(selection/limit)
+        page = Placement.pageFor(selection, limit)
         opened = !prepared
         hideSoon.interval = switching ? 650 : 3600
         if (!shelf.item?.inside && (switching || !overviewFlight)) hideSoon.restart()
@@ -198,7 +203,7 @@ Scope {
     function moveSelection(delta) {
         if (!opened || !groups.length) return
         selection = (selection + delta + groups.length) % groups.length
-        page = Math.floor(selection/limit)
+        page = Placement.pageFor(selection, limit)
     }
     function changePage(index) {
         if (pages < 2) return
@@ -214,8 +219,8 @@ Scope {
             chordGuard.restart()
             navigate(key === Qt.Key_0 ? 10 : key - Qt.Key_0)
         }
-        else if (key === Qt.Key_Up) moveSelection(-1)
-        else if (key === Qt.Key_Down) moveSelection(1)
+        else if (key === Qt.Key_Up || key === Qt.Key_Left) moveSelection(-1)
+        else if (key === Qt.Key_Down || key === Qt.Key_Right) moveSelection(1)
         else if (key === Qt.Key_Escape) dismissOverview()
         else if (key === Qt.Key_Return || key === Qt.Key_Enter) {
             if (groups[selection]) selectGroup(groups[selection])
@@ -268,8 +273,10 @@ Scope {
                 active: strip.expanded >= 0 && !!stage.shown[strip.expanded] && stage.opened
                 component: InkStageWindows {
                     group: stage.shown[strip.expanded] ?? ({windows:[],id:-1})
-                    leftOffset: strip.margins.left + strip.implicitWidth - 2
-                    centerY: (strip.leftSide ? (strip.screen.height-strip.implicitHeight)/2 : strip.margins.top) + 8 + (strip.expanded+.5)*strip.rowHeight
+                    dock: strip.dock
+                    inset: strip.dock.gap + (strip.across ? strip.implicitHeight : strip.implicitWidth) - 2
+                    center: strip.across ? (dock.width-strip.implicitWidth)/2 + 6 + (strip.expanded+.5)*strip.layout.step
+                                         : (dock.height-strip.implicitHeight)/2 + 8 + (strip.expanded+.5)*strip.layout.step
                     onPointerInsideChanged: {
                         if (pointerInside) { leave.stop(); hideSoon.stop() }
                         else leave.restart()
@@ -297,19 +304,21 @@ Scope {
                 }
             }
             exclusiveZone: 0
-            readonly property bool leftSide: stage.overviewFlight
-            readonly property real gutter: flightLoader.item?.gutter ?? 260
-            anchors { left: true; top: !leftSide }
+            readonly property var dock: HudTokens.placement(screen)
+            readonly property bool across: dock.horizontal
+            readonly property var layout: Placement.stripLayout(dock, stage.shown.length, stage.pages, flightLoader.item?.gutter ?? 260)
+            anchors { left: strip.dock.dx > 0; right: strip.dock.dx < 0; top: strip.dock.dy > 0; bottom: strip.dock.dy < 0 }
             margins {
-                left: strip.leftSide ? 8 : 4
-                top: strip.leftSide ? 0 : HudTokens.gapsOut + 1
+                left: strip.dock.dx > 0 ? strip.dock.gap : 0
+                right: strip.dock.dx < 0 ? strip.dock.gap : 0
+                top: strip.dock.dy > 0 ? strip.dock.gap : 0
+                bottom: strip.dock.dy < 0 ? strip.dock.gap : 0
             }
             color: 'transparent'
             readonly property bool inside: hover.hovered
-            readonly property int rowHeight: Math.min(leftSide ? Math.min(168,Math.floor((gutter-20)*148/206)) : 134, Math.floor((screen.height - 2*(HudTokens.gapsOut+1) - 44)/Math.max(1,stage.shown.length)))
             readonly property int activeIndex: stage.selection-stage.page*stage.limit
-            implicitWidth: Math.ceil(rowHeight*206/148)+12
-            implicitHeight: Math.max(1,stage.shown.length)*rowHeight+(stage.pages>1 ? 40 : 16)
+            implicitWidth: layout.width
+            implicitHeight: layout.height
             HoverHandler {
                 id: hover
                 onHoveredChanged: {
@@ -325,7 +334,7 @@ Scope {
             MouseArea { anchors.fill: parent; onClicked: stage.dismissOverview() }
             Rectangle {
                 anchors.fill: parent
-                visible: !strip.leftSide
+                visible: !stage.overviewFlight
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: '#ad141211' }
@@ -335,14 +344,17 @@ Scope {
             Rectangle {
                 id: marker
                 visible: strip.activeIndex >= 0
-                width: 3; height: strip.rowHeight*.42; radius: 1.5
-                anchors.left: parent.left; anchors.leftMargin: 4
+                width: strip.across ? strip.layout.step*.42 : 3
+                height: strip.across ? 3 : strip.layout.step*.42
+                radius: 1.5
                 color: HudTokens.accent
                 property real row: Math.max(0,strip.activeIndex)
-                y: 8 + (row+.5)*strip.rowHeight-height/2
+                x: strip.across ? 6 + (row+.5)*strip.layout.step-width/2 : strip.dock.dx > 0 ? 4 : parent.width-7
+                y: strip.across ? (strip.dock.dy > 0 ? 4 : 8 + strip.layout.scale*148) : 8 + (row+.5)*strip.layout.step-height/2
                 Behavior on row { NumberAnimation { duration: 65; easing.type: Easing.OutCubic } }
             }
             Item {
+                x: 6
                 y: 8
                 Repeater {
                     id: previews
@@ -351,10 +363,12 @@ Scope {
                         required property var modelData
                         required property int index
                         position: index
-                        leftSide: true
-                        y: index*strip.rowHeight
+                        dock: strip.dock
+                        leftSide: strip.dock.dx >= 0
+                        x: strip.across ? index*strip.layout.step : 0
+                        y: strip.across ? 0 : index*strip.layout.step
                         transformOrigin: Item.TopLeft
-                        scale: strip.rowHeight/148
+                        scale: strip.layout.scale
                         selected: index === strip.activeIndex
                         departing: false
                         direction: 0

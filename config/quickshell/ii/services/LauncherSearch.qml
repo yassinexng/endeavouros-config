@@ -8,11 +8,56 @@ import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Wayland
+import qs
+import "Palette.js" as Palette
 
 Singleton {
     id: root
 
     property string query: ""
+    onQueryChanged: {
+        nonAppResultsTimer.stop()
+        mathProc.running = false
+        mathResult = ""
+    }
+
+    function palette(input) {
+        const mode = input.split(' ')[0]
+        const term = input.slice(mode.length).trim()
+        if (mode === '>signals')
+            return Palette.history(Notifications.groupsByAppName, term,
+                id => Notifications.discardNotification(id), (id, action) => Notifications.attemptInvokeAction(id, action))
+        if (mode === '>window')
+            return ToplevelManager.toplevels.values.filter(w => Palette.matches(w.title, term))
+                .map(w => ({name: w.title, execute: () => w.activate()}))
+        if (mode === '>workspace')
+            return Hyprland.workspaces.values.filter(w => w.id > 0 && Palette.matches(w.name, term))
+                .map(w => ({name: 'Workspace ' + w.name, execute: () => Hyprland.dispatch('workspace ' + w.id)}))
+        if (mode === '>file') {
+            const files = []
+            for (let i = 0; i < homeFiles.count && files.length < 30; ++i) {
+                const name = homeFiles.get(i, 'fileName')
+                if (!Palette.matches(name, term)) continue
+                const url = homeFiles.get(i, 'fileUrl')
+                files.push({name, execute: () => Qt.openUrlExternally(url)})
+            }
+            return files
+        }
+        const panels = {'wifi vpn':'wifiPopupOpen', bluetooth:'bluetoothPopupOpen', battery:'batteryPopupOpen',
+            calendar:'calendarPopupOpen', resources:'resourcePopupOpen', notifications:'notificationPopupOpen',
+            left:'sidebarLeftOpen', 'right tasks timers':'sidebarRightOpen', session:'sessionOpen'}
+        const rows = Object.keys(panels).map(name => ({name, execute: () => GlobalStates[panels[name]] = true}))
+        rows.push({name:'settings', execute: () => Quickshell.execDetached(['qs', '-p', Quickshell.shellPath('settings.qml')])},
+            {name:'dnd ' + (Notifications.silent ? 'off' : 'on'), execute: () => Notifications.silent = !Notifications.silent})
+        return rows.filter(row => Palette.matches(row.name, input.slice(1))).concat(Palette.commands(input, allActions))
+    }
+
+    FolderListModel {
+        id: homeFiles
+        folder: root.query.startsWith('>file') ? 'file://' + Quickshell.env('HOME') : root.userActionsFolderUrl
+    }
+    readonly property url userActionsFolderUrl: userActionsFolder.folder
 
     function ensurePrefix(prefix) {
         if ([Config.options.search.prefix.action, Config.options.search.prefix.app, Config.options.search.prefix.clipboard, Config.options.search.prefix.emojis, Config.options.search.prefix.math, Config.options.search.prefix.shellCommand, Config.options.search.prefix.webSearch,].some(i => root.query.startsWith(i))) {
@@ -159,13 +204,17 @@ Singleton {
         }
         stdout: SplitParser {
             onRead: data => {
-                root.mathResult = data;
+                if (mathProc.command[2] === StringUtils.cleanPrefix(root.query, Config.options.search.prefix.math))
+                    root.mathResult = data;
             }
         }
     }
 
     property list<var> results: {
-        // Search results are handled here
+        if (root.query.startsWith('>'))
+            return palette(root.query).map(row => resultComp.createObject(null, {
+                name: row.name, type: 'Command', verb: 'Select', execute: row.execute
+            }))
         ////////////////// Skip? //////////////////
         if (root.query == "")
             return [];

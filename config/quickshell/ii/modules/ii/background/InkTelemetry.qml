@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
+import qs
 
 Rectangle {
     id: panel
@@ -39,7 +40,7 @@ Rectangle {
     }
     Process {
         id: sampler
-        running: true
+        running: panel.visible && !GlobalStates.suspendSampling && !GlobalStates.economize && !restartSampler.running
         command: [panel.helper]
         stdout: SplitParser {
             onRead: line => {
@@ -51,9 +52,9 @@ Rectangle {
                 } catch (err) { panel.message = "Sample unavailable" }
             }
         }
-        onExited: (code, status) => { if (code !== 0) restartSampler.restart() }
+        onExited: (code, status) => { if (code !== 0 && !GlobalStates.suspendSampling) restartSampler.restart() }
     }
-    Timer { id: restartSampler; interval: 15000; onTriggered: sampler.running = true }
+    Timer { id: restartSampler; interval: 15000 }
     Process {
         id: endTask
         onExited: (code, status) => {

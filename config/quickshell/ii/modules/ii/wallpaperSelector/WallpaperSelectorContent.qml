@@ -19,19 +19,6 @@ MouseArea {
     property bool online: false
     readonly property int onlineCount: wallhaven.item?.results.length ?? -1
 
-    function updateThumbnails() {
-        const totalImageMargin = (Appearance.sizes.wallpaperSelectorItemMargins + Appearance.sizes.wallpaperSelectorItemPadding) * 2;
-        const thumbnailSizeName = Images.thumbnailSizeNameForDimensions(grid.cellWidth - totalImageMargin, grid.cellHeight - totalImageMargin);
-        Wallpapers.generateThumbnail(thumbnailSizeName);
-    }
-
-    Connections {
-        target: Wallpapers
-        function onDirectoryChanged() {
-            root.updateThumbnails();
-        }
-    }
-
     function handleFilePasting(event) {
         const currentClipboardEntry = Cliphist.entries[0];
         if (/^\d+\tfile:\/\/\S+/.test(currentClipboardEntry)) {
@@ -302,35 +289,18 @@ MouseArea {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    StyledIndeterminateProgressBar {
-                        id: indeterminateProgressBar
-                        visible: Wallpapers.thumbnailGenerationRunning && value == 0
-                        anchors {
-                            bottom: parent.top
-                            left: parent.left
-                            right: parent.right
-                            leftMargin: 4
-                            rightMargin: 4
-                        }
-                    }
-
-                    StyledProgressBar {
-                        visible: Wallpapers.thumbnailGenerationRunning && value > 0
-                        value: Wallpapers.thumbnailGenerationProgress
-                        anchors.fill: indeterminateProgressBar
-                    }
-
                     GridView {
                         id: grid
                         visible: Wallpapers.folderModel.count > 0
 
                         readonly property int columns: root.columns
                         readonly property int rows: Math.max(1, Math.ceil(count / columns))
-                        property int currentIndex: 0
 
                         anchors.fill: parent
                         cellWidth: width / root.columns
                         cellHeight: cellWidth / root.previewCellAspectRatio
+                        // GridView creates the visible delegates first, then incubates this buffer.
+                        cacheBuffer: cellHeight
                         interactive: true
                         clip: true
                         keyNavigationWraps: true
@@ -338,21 +308,19 @@ MouseArea {
                         bottomMargin: extraOptions.implicitHeight
                         ScrollBar.vertical: StyledScrollBar {}
 
-                        Component.onCompleted: {
-                            root.updateThumbnails();
-                        }
-
                         function moveSelection(delta) {
+                            if (!count) return;
                             currentIndex = Math.max(0, Math.min(grid.model.count - 1, currentIndex + delta));
                             positionViewAtIndex(currentIndex, GridView.Contain);
                         }
 
                         function activateCurrent() {
+                            if (currentIndex < 0 || currentIndex >= count) return;
                             const filePath = grid.model.get(currentIndex, "filePath");
                             root.selectWallpaperPath(filePath);
                         }
 
-                        model: Wallpapers.folderModel
+                        model: root.online ? null : Wallpapers.folderModel
                         onModelChanged: currentIndex = 0
                         delegate: WallpaperDirectoryItem {
                             required property var modelData
@@ -372,7 +340,7 @@ MouseArea {
                             }
                         }
 
-                        layer.enabled: true
+                        layer.enabled: !GlobalStates.powerSaver && !root.online
                         layer.effect: OpacityMask {
                             maskSource: Rectangle {
                                 width: gridDisplayRegion.width
@@ -391,6 +359,7 @@ MouseArea {
                         }
                         spacing: 6
                         Toolbar {
+
 
                             IconToolbarButton {
                                 implicitWidth: height

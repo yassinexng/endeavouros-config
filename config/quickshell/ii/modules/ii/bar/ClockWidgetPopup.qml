@@ -64,6 +64,7 @@ StyledPopup {
                 wrapMode: Text.Wrap
                 color: Appearance.colors.colOnSurfaceVariant
                 text: root.todosSection
+                textFormat: Text.PlainText
             }
         }
     }

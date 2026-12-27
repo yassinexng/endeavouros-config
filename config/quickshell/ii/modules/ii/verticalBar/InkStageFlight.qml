@@ -23,7 +23,8 @@ PanelWindow {
     color: 'transparent'
     property real progress: 0
     property bool frozen: false
-    readonly property real gutter: Math.min(280, Math.max(225, plane.width*.16))
+    readonly property var dock: HudTokens.placement(screen)
+    readonly property real gutter: Math.min(280, Math.max(225, plane.depth*.16), plane.depth*.45)
     function moveTo(goal) {
         if (travel.running && travel.to === goal) return
         travel.stop()
@@ -58,20 +59,30 @@ PanelWindow {
     }
     Item {
         id: plane
-        width: flight.screen.width-HudTokens.dockWidth
-        height: flight.screen.height
+        width: flight.dock.width
+        height: flight.dock.height
+        readonly property bool across: flight.dock.horizontal
+        readonly property bool reverse: flight.dock.dx + flight.dock.dy < 0
+        readonly property real depth: across ? height : width
+        readonly property real span: across ? width : height
         readonly property real p: flight.progress
-        // Map the desktop to a trapezoid. Pin the left edge just beyond
-        // the previews and keep the receding right edge inside the rail.
-        readonly property real leftEdge: flight.gutter*p
-        readonly property real rightEdge: width-24*p
-        readonly property real k: (InkFx.battery ? .105 : .15)*p/Math.max(1,width)
+        // Apply perspective perpendicular to the strip, keeping the desktop upright.
+        readonly property real start: (reverse ? 24 : flight.gutter)*p
+        readonly property real end: depth-(reverse ? flight.gutter : 24)*p
+        readonly property real tilt: (InkFx.battery ? .105 : .15)*p
+        readonly property real w: reverse ? 1+tilt : 1
+        readonly property real k: (reverse ? -tilt : tilt)/Math.max(1,depth)
+        readonly property real slope: (end-start)*w/Math.max(1,depth)+end*k
+        readonly property real offset: span*.5*(w-sy)
         readonly property real sy: 1-.09*p
         transform: Matrix4x4 {
-            matrix: Qt.matrix4x4(
-                (plane.rightEdge-plane.leftEdge)/Math.max(1,plane.width)+plane.rightEdge*plane.k,0,0,plane.leftEdge,
-                plane.height*.5*plane.k,plane.sy,0,plane.height*.5*(1-plane.sy),
-                0,0,1,0, plane.k,0,0,1)
+            matrix: plane.across ? Qt.matrix4x4(
+                plane.sy,plane.span*.5*plane.k,0,plane.offset,
+                0,plane.slope,0,plane.start*plane.w,
+                0,0,1,0, 0,plane.k,0,plane.w) : Qt.matrix4x4(
+                plane.slope,0,0,plane.start*plane.w,
+                plane.span*.5*plane.k,plane.sy,0,plane.offset,
+                0,0,1,0, plane.k,0,0,plane.w)
         }
         opacity: flight.frozen && p > 0 ? 1 : 0
         ClippingRectangle {
@@ -80,7 +91,8 @@ PanelWindow {
             color: 'transparent'
             ScreencopyView {
                 id: frame
-                x: -HudTokens.dockWidth
+                x: -flight.dock.x
+                y: -flight.dock.y
                 width: flight.screen.width; height: flight.screen.height
                 captureSource: flight.visible ? flight.screen : null
                 paintCursor: false; live: true

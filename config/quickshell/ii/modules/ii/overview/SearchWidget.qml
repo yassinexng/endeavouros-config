@@ -153,7 +153,7 @@ Item { // Wrapper
             }
 
             ClippingRectangle {
-                visible: !root.showResults && !root.workspaceMode
+                visible: Config.options.search.clockBanner && !root.showResults && !root.workspaceMode
                 Layout.fillWidth: true
                 Layout.preferredHeight: 112
                 Layout.leftMargin: 12
@@ -167,7 +167,7 @@ Item { // Wrapper
                     cache: true
                     sourceSize.width: 740
                     fillMode: Image.PreserveAspectCrop
-                    source: Config.options.background.wallpaperPath
+                    source: Config.options.search.clockBanner ? Config.options.background.wallpaperPath : ""
                 }
                 Rectangle {
                     anchors.fill: parent

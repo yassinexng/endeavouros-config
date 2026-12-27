@@ -17,14 +17,9 @@ Scope {
     id: bar
     property bool showBarBackground: Config.options.bar.showBackground
 
+    InkStage { id: stage }
     Variants {
-        model: {
-            const screens = Quickshell.screens;
-            const list = Config.options.bar.screenList;
-            if (!list || list.length === 0)
-                return screens;
-            return screens.filter(screen => list.includes(screen.name));
-        }
+        model: Config.barScreens()
         LazyLoader {
             id: barLoader
             active: GlobalStates.barOpen && !GlobalStates.screenLocked
@@ -57,31 +52,35 @@ Scope {
                 property bool superShow: false
                 property bool mustShow: hoverRegion.containsMouse || superShow
                 property HyprlandMonitor monitor: Hyprland.monitorFor(barLoader.modelData)
-                property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor.name)
+                property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor?.name)
                 property bool isFullscreen: workspacesForMonitor.some(workspace => workspace.active && (workspace.hasFullscreen || workspace.toplevels.values.some(w => (w?.fullscreen ?? false) || (w?.wayland?.fullscreen ?? false))))
 
                 visible: !isFullscreen
                 exclusionMode: ExclusionMode.Normal
-                exclusiveZone: HudTokens.dockExclusiveZone
+                readonly property var dock: HudTokens.placement(screen)
+                exclusiveZone: visible ? dock.zone : 0
                 WlrLayershell.namespace: "quickshell:verticalBar"
                 WlrLayershell.layer: WlrLayer.Top
                 implicitWidth: HudTokens.dockWidth
+                implicitHeight: HudTokens.dockWidth
                 mask: Region {
                     item: hoverMaskRegion
                 }
                 color: "transparent"
 
                 anchors {
-                    left: true
-                    right: false
-                    top: true
-                    bottom: true
+                    left: barRoot.dock.dx >= 0
+                    right: barRoot.dock.dx <= 0
+                    top: barRoot.dock.dy >= 0
+                    bottom: barRoot.dock.dy <= 0
                 }
                 // Drawn top/bottom edges flush with tiled-window outer edges
                 // (Hyprland general:gaps_out, from the same HudTokens source).
                 margins {
-                    top: HudTokens.gapsOut + 1
-                    bottom: HudTokens.gapsOut + 1
+                    top: barRoot.dock.horizontal ? 0 : barRoot.dock.gap
+                    bottom: barRoot.dock.horizontal ? 0 : barRoot.dock.gap
+                    left: barRoot.dock.horizontal ? barRoot.dock.gap : 0
+                    right: barRoot.dock.horizontal ? barRoot.dock.gap : 0
                 }
 
                 Component.onCompleted: {
@@ -108,21 +107,9 @@ Scope {
                     InkRail {
                         id: barContent
 
-                        implicitWidth: 54
-                        anchors {
-                            top: parent.top
-                            bottom: parent.bottom
-                            left: undefined
-                            right: parent.right
-                            rightMargin: 0
-                        }
-                        Behavior on anchors.rightMargin {
-                            NumberAnimation {
-                                duration: Motion.glide
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Motion.easingExpressive
-                            }
-                        }
+                        anchors.fill: parent
+                        dock: barRoot.dock
+                        controller: stage
                     }
 
                     Rectangle {

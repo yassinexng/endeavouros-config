@@ -1,4 +1,45 @@
-# Ink — a Hyprland desktop that recolors itself around your wallpaper
+# Inkit — a Hyprland desktop that recolors itself around your wallpaper
+
+![Inkit desktop, wallpaper browser and Studio](screenshots/inkit.webp)
+
+Press **Super** to see your workspaces, **Super+D** to search and **Super+,** to open Studio. Move the rail to any edge, choose a sound control style or switch to a quieter scene. Studio saves these preferences under `illogical-impulse` so existing setups keep their settings.
+
+The preview combines repository screenshots with a fresh Studio capture. [View Studio at full size](screenshots/studio.webp).
+
+## Move the sidebar and Mission Control
+
+1. Press **Super+,** and open **Studio → Desktop → Sidebar & Mission Control**.
+2. Choose **Left**, **Top**, **Right** or **Bottom**. This activates the Inkit rail and saves the edge. Top and bottom use a horizontal layout. Per-display `inkEdge` overrides take priority.
+3. Tap **Super** to open Mission Control from that edge. Use **Undo position** to restore the previous edge and bar mode. If the rail is hidden, use **Restore rail** or **Ctrl+R** in Studio.
+
+This moves the workspace rail and overview together. The utility sidebars still have their own shortcuts. The configuration key `bar.vertical` selects the Inkit rail even at the top or bottom; `bar.inkEdge` controls its position.
+
+### What's new in Inkit
+
+| Area | What to try |
+| --- | --- |
+| Studio | Add or remove the Network shortcut, move it between the center and end, change its right-click action, inspect its source and undo a rail edit. Toggle reduced motion, the search clock and sound events. |
+| Scenes | Choose Auto, Standard, Development, Gaming, Music, Focus, Presentation or Battery. Gaming pauses telemetry, Presentation hides notification content, and Battery reduces background work. Inspect the current decision with `qs -c ii ipc call inkScene status`. |
+| Search and notifications | Press **Super+D** and type `>` for commands. Filter with `>window`, `>workspace`, `>file` or `>signals`; use `>dnd` for quiet mode. Recording and presentation modes hide notification details. |
+| Sound | Choose Ink, Line or Studio sliders. See percent and software gain in dB, switch inputs and outputs, adjust application streams and optionally allow up to 150% output subject to protection settings. Extra gain can clip. Speaker processing requires a local hook. |
+| Desktop and music | Manage named task lists and edit tasks in place. Select the cover to expand the player under the tasks, pin it through track changes, seek, cycle players or follow timed lyrics when available. |
+| Devices | Start with **Set up**. Connected phone and desktop controls appear only when the corresponding provider reports a connection. Local pairing and desktop helpers are optional. |
+| Quick feedback | Volume appears beside the rail, brightness near the bottom center and Caps Lock in a compact indicator. Opening another rail panel dismisses Session. |
+| Session | Use the labeled power controls or **More** for advanced actions. The download warning looks for growing browser partial files, not stale files or unrelated commands. |
+| Themes and wallpaper | Use the wallpaper preview, shared color roles and optional theme adapters. The scripts under `config/quickshell/ii/scripts/` include paired apply and revert tools for theme exports and the opt-in AC policy. |
+| Portability | The host diagnostic checks available tools and services. Optional update counts use Arch `checkupdates`, APT, DNF or Zypper. Backend support does not imply a tested desktop install on every distribution. |
+
+### Recovery
+
+- **Settings:** From `config/quickshell/ii`, run `python3 scripts/ink_settings.py checkpoint` before experimenting. Use `python3 scripts/ink_settings.py undo` for the last settings write or `python3 scripts/ink_settings.py restore` for the checkpoint. Save a separate copy of existing personal configuration before upgrading.
+- **Repository:** `rollback/inkit-a75500d` marks the pre-release tree. To inspect it without replacing local edits, run `git fetch origin --tags` and `git worktree add --detach ../inkit-previous rollback/inkit-a75500d`. To reverse this release on a shared branch, use `git revert <release-commit>` from a clean checkout.
+- **Installed files:** Git rollback does not change the running desktop. Restore your saved settings and the previous shell files separately. The shell-only installer below targets a fresh profile.
+
+### Try the shell safely
+
+Run `python3 config/quickshell/ii/scripts/ink_system.py doctor` for host checks. For a shell-only dry run with a fresh profile, use `python3 config/quickshell/ii/scripts/apply-arch.py --installer "$PWD" --dry-run`. The installer uses a committed revision and refuses to replace an existing `ii` directory. `scripts/revert-arch.sh` inside the shell source archives a marked deployment as `ii.removed` and preserves settings.
+
+For session-menu testing set `INK_SESSION_ACTIONS=0` before launching the test shell. Set `INK_OFFLINE=1` to restrict lyric lookup to the local cache. The download warning watches growing `.part` and `.crdownload` files in the configured download folder.
 
 **Hyprland + Quickshell**, tuned for a calm, fast daily desktop. A slim workspace rail keeps controls close; the clock, tasks, media player and system monitor live on the wallpaper. Pick an image and the whole shell follows its dominant color.
 
@@ -88,7 +129,8 @@ Everything opens from the rail, one tap away:
 | Super+B / Super+C / Super+V | Browser / close / float window |
 | Super+T | Tasks |
 | Super+A, Super+N | Right sidebar |
-| Super+, · Super+/ | Shell settings · cheatsheet |
+| Super | Mission Control |
+| Super+, · Super+/ | Studio and shell settings · cheatsheet |
 | Super+W · Super+Shift+W | Wallpaper picker · next wallpaper |
 | Super+S, Print | Screenshot |
 | Super+1…0 | Workspaces 1–10 |
@@ -165,3 +207,7 @@ endeavouros-config/
 - `clientd` (media popup actions) is optional; absent actions simply no-op.
 - Hardware helpers (camera/mic toggles, game mode, keyboard light) degrade gracefully without the hardware.
 - `config/hypr/hyprland/colors.lua` is legacy reference only; the live config is `hyprland.lua`.
+
+## Credits
+
+Inkit builds on [end-4's illogical-impulse dotfiles](https://github.com/end-4/dots-hyprland), [Quickshell](https://quickshell.org/) and [Hyprland](https://hypr.land/). Inkit's design work includes the rail and workspace flights, desktop task and media layout, adaptive palette, sound controls and Studio. The `ii` name and IPC paths are retained for compatibility. See the upstream repositories and bundled license notices for the terms that apply to their code and assets.

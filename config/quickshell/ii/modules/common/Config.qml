@@ -44,37 +44,129 @@ Singleton {
         obj[keys[keys.length - 1]] = convertedValue;
     }
 
+    property bool recovering: false
+    property var modules: ({})
+    property var monitors: ({})
+    property var defaults: ({})
+    property var baseline: ({})
+    property bool pending: false
+    property string request
+
+    function moduleEnabled(name) {
+        return modules[name]?.enabled ?? true
+    }
+
+    function barScreens() {
+        const list = options.bar.screenList
+        return Quickshell.screens.filter(screen => monitors[screen.name]?.barVisible
+            ?? (!list.length || list.includes(screen.name)))
+    }
+
+    // Snapshot list properties by value, including nested model objects.
+    function snapshot(fields) {
+        const values = {}
+        for (const path of fields) {
+            let value = root.options
+            for (const key of path.split('.')) value = value[key]
+            values[path] = value
+        }
+        return JSON.parse(JSON.stringify(values))
+    }
+
+    function changes() {
+        if (!ready || recovering) return {}
+        const values = snapshot(Object.keys(baseline))
+        for (const path in values) {
+            if (JSON.stringify(values[path]) === JSON.stringify(baseline[path]))
+                delete values[path]
+        }
+        return values
+    }
+
+    function sync() {
+        if (worker.running) {
+            pending = true
+            return
+        }
+        const edits = changes()
+        baseline = Object.assign({}, baseline, edits)
+        request = JSON.stringify(edits) + '\n'
+        worker.stdinEnabled = true
+        worker.running = true
+    }
+
+    function applySettings(result) {
+        const fields = result.fields
+        if (!ready || fields.some(path => !(path in defaults)))
+            defaults = Object.assign(snapshot(fields), defaults)
+        const late = changes()
+        const before = snapshot(fields)
+        const values = Object.assign({}, defaults, result.values)
+        recovering = result.recovery ?? false
+        for (const path of fields) {
+            if (!recovering && path in late) continue
+            if (JSON.stringify(before[path]) === JSON.stringify(values[path])) continue
+            const keys = path.split('.')
+            const leaf = keys.pop()
+            let parent = root.options
+            for (const key of keys) parent = parent[key]
+            parent[leaf] = values[path]
+        }
+        baseline = values
+        monitors = result.monitors
+        modules = result.modules
+        ready = true
+        if (recovering) console.warn('Inkit settings rejected. Using recovery rail; repair config.json or restore a checkpoint.')
+        if (pending || Object.keys(late).length) fileReloadTimer.restart()
+        pending = false
+    }
+
+    Component.onCompleted: sync()
+
+    Process {
+        id: worker
+        command: ["python3", "-B", Directories.scriptPath + "/ink_settings.py", "sync"]
+        onRunningChanged: if (running) {
+            write(root.request)
+            stdinEnabled = false
+        }
+        stdout: StdioCollector { id: response }
+        onExited: (code, status) => {
+            try {
+                if (code === 0 && response.text.length) {
+                    root.applySettings(JSON.parse(response.text))
+                    return
+                }
+            } catch (error) {
+                console.warn("Inkit could not apply the settings response")
+            }
+            root.applySettings({fields: ["panelFamily", "bar.vertical", "bar.autoHide.enable", "bar.screenList"],
+                values: {"panelFamily": "ii", "bar.vertical": true, "bar.autoHide.enable": false, "bar.screenList": []},
+                recovery: true, monitors: {}, modules: {}})
+        }
+    }
+
     Timer {
         id: fileReloadTimer
         interval: root.readWriteDelay
-        repeat: false
-        onTriggered: {
-            configFileView.reload()
-        }
+        onTriggered: root.sync()
     }
 
     Timer {
         id: fileWriteTimer
         interval: root.readWriteDelay
-        repeat: false
-        onTriggered: {
-            configFileView.writeAdapter()
-        }
+        onTriggered: if (Object.keys(root.changes()).length) root.sync()
     }
 
     FileView {
-        id: configFileView
         path: root.filePath
         watchChanges: true
-        blockWrites: root.blockWrites
         onFileChanged: fileReloadTimer.restart()
-        onAdapterUpdated: fileWriteTimer.restart()
-        onLoaded: root.ready = true
-        onLoadFailed: error => {
-            if (error == FileViewError.FileNotFound) {
-                writeAdapter();
-            }
-        }
+    }
+
+    // Keep the typed adapter in memory. Only the transaction helper writes disk.
+    FileView {
+        onAdapterUpdated: if (root.ready && !root.recovering) fileWriteTimer.restart()
 
         JsonAdapter {
             id: configOptionsJsonAdapter
@@ -143,6 +235,7 @@ Singleton {
             }
 
             property JsonObject audio: JsonObject {
+                property string mixerStyle: "Ink"
                 // Values in %
                 property JsonObject protection: JsonObject {
                     // Prevent sudden bangs
@@ -160,7 +253,7 @@ Singleton {
                 property string networkEthernet: "kcmshell6 kcm_networkmanagement"
                 property string taskManager: "plasma-systemmonitor --page-name Processes"
                 property string terminal: "kitty -1" // This is only for shell actions
-                property string update: "kitty -1 --hold=yes fish -i -c 'pkexec pacman -Syu'"
+                property string update: "" // Auto-detect a native software manager unless overridden.
                 property string volumeMixer: `pavucontrol`
             }
 
@@ -228,6 +321,7 @@ Singleton {
             }
 
             property JsonObject bar: JsonObject {
+                property string inkEdge: "left"
                 property JsonObject autoHide: JsonObject {
                     property bool enable: false
                     property int hoverRegionWidth: 2
@@ -504,7 +598,13 @@ Singleton {
                 property int interval: 4
             }
 
+            property JsonObject scene: JsonObject {
+                property string mode: "Auto"
+                property string application: ""
+                property int workspace: 0
+            }
             property JsonObject search: JsonObject {
+                property bool clockBanner: false
                 property int nonAppResultDelay: 30 // This prevents lagging when typing
                 property string engineBaseUrl: "https://www.google.com/search?q="
                 property list<string> excludedSites: ["quora.com", "facebook.com"]

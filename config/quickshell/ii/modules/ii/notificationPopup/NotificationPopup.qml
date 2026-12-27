@@ -20,15 +20,18 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         exclusiveZone: 0
 
+        readonly property var dock: Config.options.bar.vertical ? HudTokens.placement(screen) : null
         anchors {
-            top: !Config.options.bar.bottom
-            right: true
-            bottom: Config.options.bar.bottom
+            top: dock ? dock.dy >= 0 : !Config.options.bar.bottom
+            left: dock ? dock.dx > 0 : false
+            right: !dock || dock.dx <= 0
+            bottom: dock ? dock.dy < 0 : Config.options.bar.bottom
         }
         margins {
-            top: Config.options.bar.bottom ? 0 : Appearance.sizes.barHeight
-            bottom: Config.options.bar.bottom ? Appearance.sizes.barHeight : 0
-            right: Config.options.bar.vertical ? Appearance.sizes.verticalBarWidth : 0
+            top: dock ? dock.gap : Config.options.bar.bottom ? 0 : Appearance.sizes.barHeight
+            bottom: dock ? dock.gap : Config.options.bar.bottom ? Appearance.sizes.barHeight : 0
+            left: dock ? dock.gap : 0
+            right: dock ? dock.gap : 0
         }
 
         mask: Region {

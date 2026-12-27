@@ -65,6 +65,7 @@ Item {
                         Layout.rightMargin: 10
                         Layout.topMargin: todoListItemPadding
                         text: todoItem.modelData.content
+                        textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                     }
                     RowLayout {

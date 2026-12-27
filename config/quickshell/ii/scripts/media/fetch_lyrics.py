@@ -86,7 +86,7 @@ def main():
     raw_key = f"{artist.lower()} - {title.lower()}" + (f' @{duration}' if duration else '')
     h = hashlib.sha256(raw_key.encode('utf-8')).hexdigest()
 
-    cache_dir = os.path.expanduser("~/.cache/quickshell/lyrics")
+    cache_dir = os.path.join(os.getenv('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'quickshell', 'lyrics')
     os.makedirs(cache_dir, exist_ok=True)
     target = os.path.join(cache_dir, f"{h}.lrc")
 
@@ -94,6 +94,8 @@ def main():
         with open(target, encoding='utf-8') as f:
             lyrics = f.read()
     else:
+        if os.getenv('INK_OFFLINE') == '1':
+            return
         lyrics = fetch_from_lrclib(artist, title, duration)
         if not lyrics:
             sys.exit(1)

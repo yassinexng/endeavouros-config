@@ -15,8 +15,6 @@ pragma ComponentBehavior: Bound
 Singleton {
     id: root
 
-    property string thumbgenScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/thumbgen-venv.sh`
-    property string generateThumbnailsMagickScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/generate-thumbnails-magick.sh`
     property alias directory: folderModel.folder
     readonly property string effectiveDirectory: FileUtils.trimFileProtocol(folderModel.folder.toString())
     readonly property string inkFolder: Quickshell.env("HOME") + "/Pictures/Ink"
@@ -26,13 +24,9 @@ Singleton {
     readonly property list<string> extensions: [ // TODO: add videos
         "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg"
     ]
-    property list<string> wallpapers: [] // List of absolute file paths (without file://)
-    readonly property bool thumbnailGenerationRunning: thumbgenProc.running
-    property real thumbnailGenerationProgress: 0
+    property int previewRevision: 0
 
     signal changed()
-    signal thumbnailGenerated(directory: string)
-    signal thumbnailGeneratedFile(filePath: string)
 
     function load () {} // For forcing initialization
 
@@ -74,7 +68,12 @@ Singleton {
     }
 
     function randomFromCurrentFolder(darkMode = Appearance.m3colors.darkmode) {
-        const choices = root.wallpapers.filter(path => path !== Config.options.background.wallpaperPath && /\.(jpe?g|png|webp|avif|bmp|svg)$/i.test(path))
+        const choices = []
+        for (let i = 0; i < folderModel.count; ++i) {
+            const path = folderModel.get(i, "filePath")
+            if (path && path !== Config.options.background.wallpaperPath && !folderModel.isFolder(i))
+                choices.push(path)
+        }
         if (choices.length) root.apply(choices[Math.floor(Math.random() * choices.length)], darkMode)
     }
 
@@ -127,61 +126,15 @@ Singleton {
         showOnlyReadable: true
         sortField: FolderListModel.Time
         sortReversed: false
-        onCountChanged: {
-            const files = []
-            for (let i = 0; i < folderModel.count; i++) {
-                const path = folderModel.get(i, "filePath") || FileUtils.trimFileProtocol(folderModel.get(i, "fileURL"))
-                if (path && path.length) files.push(path)
-            }
-            root.wallpapers = files
-        }
-    }
-
-    // Thumbnail generation
-    function generateThumbnail(size: string) {
-        if (!["normal", "large", "x-large", "xx-large"].includes(size)) throw new Error("Invalid thumbnail size");
-        const folder = root.effectiveDirectory
-        if (thumbgenProc.running && thumbgenProc.directory === folder && thumbgenProc.sizeName === size) return
-        thumbgenProc.directory = folder
-        thumbgenProc.sizeName = size
-        thumbgenProc.running = false
-        thumbgenProc.command = [
-            "bash", "-c",
-            '"$1" --size "$3" --machine_progress -d "$4" || "$2" --size "$3" -d "$4"',
-            "thumbnails", thumbgenScriptPath, generateThumbnailsMagickScriptPath, size, folder
-        ]
-        // console.log("[Wallpapers] Updating thumbnails with command ", thumbgenProc.command.join(" "))
-        root.thumbnailGenerationProgress = 0
-        thumbgenProc.running = true
-    }
-    Process {
-        id: thumbgenProc
-        property string directory
-        property string sizeName
-        stdout: SplitParser {
-            onRead: data => {
-                // print("thumb gen proc:", data)
-                let match = data.match(/PROGRESS (\d+)\/(\d+)/)
-                if (match) {
-                    const completed = parseInt(match[1])
-                    const total = parseInt(match[2])
-                    root.thumbnailGenerationProgress = completed / total
-                }
-                match = data.match(/FILE (.+)/)
-                if (match) {
-                    const filePath = match[1]
-                    root.thumbnailGeneratedFile(filePath)
-                }
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            // print("[Wallpapers] Thumbnail generation completed with exit code", exitCode)
-            root.thumbnailGenerated(thumbgenProc.directory)
-        }
     }
 
     IpcHandler {
         target: "wallpapers"
+
+        function clearPreviewCache(): void {
+            // Stop reusing previous keys; Qt evicts the unreferenced pixmaps.
+            root.previewRevision++;
+        }
 
         function apply(path: string): void {
             root.apply(path);

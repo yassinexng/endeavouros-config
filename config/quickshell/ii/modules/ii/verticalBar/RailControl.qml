@@ -12,6 +12,7 @@ MouseArea {
     required property bool selected
     property color ink: HudTokens.colNeutral
     signal activate()
+    property var secondaryAction: () => GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
     width: 44
     height: 38
     hoverEnabled: true
@@ -22,7 +23,7 @@ MouseArea {
     Accessible.onPressAction: activate()
     RailHint { target: control; label: control.label; showing: control.containsMouse && !control.selected && !control.pressed }
     onClicked: event => {
-        if (event.button === Qt.RightButton) GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+        if (event.button === Qt.RightButton) control.secondaryAction()
         else if (event.button === Qt.MiddleButton) GlobalStates.volumePopupOpen = !GlobalStates.volumePopupOpen
         else activate()
     }
@@ -36,8 +37,8 @@ MouseArea {
         border.width: 1; border.color: HudTokens.edge
         color: control.selected || control.pressed ? HudTokens.colSurfaceHigh : HudTokens.surfaceStep2
         opacity: control.selected || control.containsMouse || control.pressed ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Motion.fast } }
-        Behavior on color { ColorAnimation { duration: Motion.fast } }
+        Behavior on opacity { NumberAnimation { duration: Effects.duration(Motion.fast) } }
+        Behavior on color { ColorAnimation { duration: Effects.duration(Motion.fast) } }
     }
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
