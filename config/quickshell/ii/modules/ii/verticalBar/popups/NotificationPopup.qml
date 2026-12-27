@@ -474,6 +474,7 @@ RailPanel {
                                             elide: Text.ElideRight
                                         }
 
+                                        MessageReply { entry: notifCard.modelData }
                                         RowLayout {
                                             visible: (notifCard.modelData.actions ?? []).length > 0
                                             Layout.fillWidth: true
@@ -489,9 +490,7 @@ RailPanel {
                                                     hoverEnabled: true
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: {
-                                                        if (notifCard.modelData.notification && notifCard.modelData.notification.invokeAction) {
-                                                            notifCard.modelData.notification.invokeAction(actionBtnArea.modelData.identifier);
-                                                        }
+                                                        Notifications.attemptInvokeAction(notifCard.modelData.notificationId, actionBtnArea.modelData.identifier)
                                                     }
                                                     Rectangle {
                                                         anchors.fill: parent

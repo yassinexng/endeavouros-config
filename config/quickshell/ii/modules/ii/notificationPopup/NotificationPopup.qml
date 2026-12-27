@@ -18,13 +18,14 @@ Scope {
 
         WlrLayershell.namespace: "quickshell:notificationPopup"
         WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         exclusiveZone: 0
 
         readonly property var dock: Config.options.bar.vertical ? HudTokens.placement(screen) : null
         anchors {
-            top: dock ? dock.dy >= 0 : !Config.options.bar.bottom
+            top: dock ? dock.dy > 0 : !Config.options.bar.bottom
             left: dock ? dock.dx > 0 : false
-            right: !dock || dock.dx <= 0
+            right: !dock || dock.dx < 0
             bottom: dock ? dock.dy < 0 : Config.options.bar.bottom
         }
         margins {
@@ -39,7 +40,8 @@ Scope {
         }
 
         color: "transparent"
-        implicitWidth: Appearance.sizes.notificationPopupWidth
+        implicitWidth: Math.min(Appearance.sizes.notificationPopupWidth, (screen?.width ?? 640) - 32)
+        implicitHeight: Math.max(1, Math.min(listview.contentHeight + 12, (screen?.height ?? 800) * 0.8))
 
         NotificationListView {
             id: listview
@@ -52,6 +54,7 @@ Scope {
             }
             implicitWidth: parent.width - Appearance.sizes.elevationMargin * 2
             popup: true
+            verticalLayoutDirection: root.anchors.bottom ? ListView.BottomToTop : ListView.TopToBottom
         }
     }
 }

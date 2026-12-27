@@ -84,6 +84,8 @@ Singleton {
     property list<Notif> list: []
     readonly property bool privateView: GlobalStates.conceal
     property var popupList: privateView ? [] : list.filter((notif) => notif?.popup);
+    property int composingId: -1
+    onPrivateViewChanged: if (privateView) composingId = -1
     property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
         || (GlobalStates?.fullscreen ?? false) || (GlobalStates?.recording ?? false)
     property var latestTimeForApp: Object.create(null)
@@ -175,6 +177,7 @@ Singleton {
         id: notifServer
         // actionIconsSupported: true
         actionsSupported: true
+        inlineReplySupported: true
         bodyHyperlinksSupported: true
         bodyImagesSupported: true
         bodyMarkupSupported: true
@@ -252,6 +255,7 @@ Singleton {
     }
 
     function timeoutNotification(id) {
+        if (composingId === id) return
         const index = root.list.findIndex((notif) => notif && notif.notificationId === id);
         if (root.list[index] != null)
             root.list[index].popup = false;
@@ -275,6 +279,7 @@ Singleton {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
             // console.log("Action found: " + JSON.stringify(action));
+            if (!action) return
             action.invoke()
         }
         else {

@@ -49,9 +49,11 @@ The large preview favors a prominent window. The detail list uses focus history,
 
 ## Move the sidebar and Mission Control
 
-1. Press **Super+,**. Studio opens on its own. Find **Desktop → Sidebar & Mission Control**. Use **More settings** to reveal the other pages and **Studio only** to return.
+1. Press **Super+,**. Studio opens with separate **Scenes**, **Sidebar & Mission Control**, **Rail controls**, **Search & motion**, and **Sound** sections. Use **More settings** to reveal the other pages and **Studio only** to return.
 2. Choose **Left**, **Top**, **Right** or **Bottom**. This activates the Inkit rail and saves the edge. Top and bottom use a horizontal layout. Per-display `inkEdge` overrides take priority.
-3. Tap **Super** to open Mission Control from that edge. Use **Undo position** to restore the previous edge and bar mode. If the rail is hidden, use **Restore rail** or **Ctrl+R** in Studio.
+3. Enable **Mission Control on Super** and tap **Super** to open it from that edge. Turn it off to keep the rail and numbered workspace shortcuts without the overview. Use **Undo position** to restore the previous edge and bar mode. If the rail is hidden, use **Restore rail** or **Ctrl+R** in Studio.
+
+Workspace transitions follow the axis of the focused display's rail. With **Top** or **Bottom**, moving from workspace 2 to 3 brings the next workspace in from the right; moving from 3 to 2 reverses the motion. **Left** and **Right** use vertical travel. Inkit applies the Hyprland workspace animation at runtime, including after a compositor configuration reload. `qs -c ii ipc call inkMotion status` reports the current axis and any application error.
 
 This moves the workspace rail and overview together. The utility sidebars still have their own shortcuts. The configuration key `bar.vertical` selects the Inkit rail even at the top or bottom; `bar.inkEdge` controls its position.
 
@@ -124,6 +126,10 @@ Press **Super+W**. In the local grid, use the arrow keys to move and Enter to ap
 Online discovery is separate from local browsing. The wallpaper supplies the shell's base hue. Album sync can temporarily shift the accent during playback. For a consistent palette across different artwork, use the fixed theme. Application themes are separate exports; an app may need to reload its settings before it adopts a new palette.
 
 ### Devices, privacy and notifications
+
+**Reply to a message:** On a live notification, select **Reply**, type your message, then press Enter or select **Send**. Escape or **Cancel** discards the draft. The popup stays available while you type. Reply text isn't stored in Inkit's notification history. The same control appears on supported live messages in the notification center.
+
+The sender must offer inline replies through the desktop notification protocol. WhatsApp Web and desktop wrappers differ: if the sender only provides an app action, use its reply action or **Open chat** when offered. Old history entries cannot deliver replies. Incoming popups follow the chosen rail edge, centered along that side. A bottom rail stacks messages upward.
 
 Open **Devices → Set up** first. Pair a phone using the configured helper or connect it over USB, then choose **Check connection**. **Connected** becomes available when a provider reports a reachable device. Phone controls and desktop terminal/SFTP actions are gated separately. A desktop being online does not imply the phone is paired. Pairing, SSH aliases and peer addresses are configured locally.
 

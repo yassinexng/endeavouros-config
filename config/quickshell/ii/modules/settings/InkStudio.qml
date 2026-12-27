@@ -68,11 +68,9 @@ Flickable {
         width: Math.min(1080, Math.max(320, studio.width - 64))
         x: (studio.width-width)/2; y: 32
         spacing: 16
-        StyledText { text: 'Make Inkit yours'; font.pixelSize: 26; font.weight: Font.DemiBold; color: HudTokens.colTextHigh }
-        StyledText { text: 'Changes apply as you go.'; color: HudTokens.colMuted }
+        StyledText { text: 'Desktop preferences'; font.pixelSize: 26; font.weight: Font.DemiBold; color: HudTokens.colTextHigh }
         StudioSection {
-            heading: 'Desktop'; glyph: 'desktop_windows'
-            StyledText { text: 'Scene'; color: HudTokens.colText }
+            heading: 'Scenes'; glyph: 'desktop_windows'
             Flow {
                 Layout.fillWidth: true; spacing: 8
                 Repeater {
@@ -88,9 +86,13 @@ Flickable {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; color: HudTokens.colMuted
                 text: ({Auto:'Follow calls, power and playback.', Standard:'Use your regular desktop.', Development:'Keep workspace tools visible.', Gaming:'Pause telemetry and quiet notifications.', Music:'Keep media controls within reach.', Focus:'Silence routine interruptions.', Presentation:'Hide notification contents and telemetry.', Battery:'Reduce motion and background sampling.'})[Config.options.scene.mode] || ''
             }
+        }
+        StudioSection {
+            heading: 'Sidebar & Mission Control'; glyph: 'view_quilt'
+            StudioSwitch { objectName: 'mission-toggle'; label: 'Mission Control on Super'; keyPath: 'bar.missionControl'; stateValue: Config.options.bar.missionControl }
             RowLayout {
                 Layout.fillWidth: true
-                StyledText { text: 'Sidebar & Mission Control'; color: HudTokens.colText; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                StyledText { text: 'Position'; color: HudTokens.colText; Layout.fillWidth: true }
                 Panels.Chip {
                     visible: studio.previousPlacement !== null
                     text: 'Undo position'
@@ -124,11 +126,9 @@ Flickable {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; color: HudTokens.colMuted
                 text: !studio.shown ? 'Rail hidden. Restore it under Rail controls below.'
                     : !Config.options.bar.vertical ? 'Choose an edge to switch to the Inkit rail.'
-                    : 'Tap Super to open Mission Control from the ' + Config.options.bar.inkEdge + ' edge.'
+                    : (Config.options.bar.missionControl ? 'Tap Super to open Mission Control from the ' + Config.options.bar.inkEdge + ' edge.' : 'Mission Control is off. Workspace shortcuts still work.')
                       + (Object.values(Config.monitors).some(m => m.inkEdge) ? ' Display overrides take priority.' : '')
             }
-            StudioSwitch { label: 'Wallpaper clock in search'; keyPath: 'search.clockBanner'; stateValue: Config.options.search.clockBanner }
-            StudioSwitch { label: 'Reduce motion'; keyPath: 'appearance.reduceMotion'; stateValue: Config.options.appearance.reduceMotion }
         }
         GridLayout {
             Layout.fillWidth: true; columns: contents.width > 840 ? 2 : 1
@@ -213,6 +213,13 @@ Flickable {
         }
     }
         }
+        ColumnLayout {
+            Layout.fillWidth: true; Layout.preferredWidth: 400; Layout.alignment: Qt.AlignTop; spacing: 16
+        StudioSection {
+            heading: 'Search & motion'; glyph: 'animation'
+            StudioSwitch { label: 'Wallpaper clock in search'; keyPath: 'search.clockBanner'; stateValue: Config.options.search.clockBanner }
+            StudioSwitch { label: 'Reduce motion'; keyPath: 'appearance.reduceMotion'; stateValue: Config.options.appearance.reduceMotion }
+        }
         StudioSection {
             heading: 'Sound'; glyph: 'tune'
             Layout.fillHeight: false
@@ -239,6 +246,7 @@ Flickable {
             StudioSwitch { label: 'Battery sounds'; keyPath: 'sounds.battery'; stateValue: Config.options.sounds.battery }
             StudioSwitch { label: 'Pomodoro sounds'; keyPath: 'sounds.pomodoro'; stateValue: Config.options.sounds.pomodoro }
             StudioSwitch { label: 'Notification sounds'; keyPath: 'notifications.sound.enable'; stateValue: Config.options.notifications.sound.enable }
+        }
         }
         }
     }

@@ -322,6 +322,7 @@ Singleton {
 
             property JsonObject bar: JsonObject {
                 property string inkEdge: "left"
+                property bool missionControl: true
                 property JsonObject controls: JsonObject {
                     property string volume: "end"
                     property string wifi: "end"

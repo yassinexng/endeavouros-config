@@ -33,7 +33,7 @@ Scope {
     }
     readonly property int current: Hyprland.focusedMonitor?.activeWorkspace?.id ?? -1
     // Motion policy gates the flight, not access to the workspace selector.
-    readonly property bool available: InkFx.flags.stage && current > 0 && GlobalStates.barOpen
+    readonly property bool available: Config.options.bar.missionControl && InkFx.flags.stage && current > 0 && GlobalStates.barOpen
         && GlobalStates.startupReady && !GlobalStates.screenLocked && !GlobalStates.sessionOpen
         && !GlobalStates.recording && Config.options.scene.mode !== 'Presentation'
         && !GlobalStates.overviewOpen && !GlobalStates.wallpaperSelectorOpen && !GlobalStates.regionSelectorOpen

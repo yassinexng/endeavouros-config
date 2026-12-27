@@ -294,6 +294,7 @@ MouseArea { // Notification group area
                         required property int index
                         required property var modelData
                         notificationObject: Notifications.notifToJSON(modelData) ?? ({summary: "", image: "", body: "", appName: "", urgency: 1, actions: []})
+                        liveEntry: modelData
                         expanded: root.expanded
                         onlyNotification: (root.notificationCount === 1)
                         opacity: (!root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1

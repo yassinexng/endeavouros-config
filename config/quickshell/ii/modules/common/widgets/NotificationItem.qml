@@ -12,6 +12,7 @@ import Quickshell.Services.Notifications
 Item { // Notification item area
     id: root
     property var notificationObject
+    property var liveEntry: null
     property bool expanded: false
     property bool onlyNotification: false
     property real fontSize: Appearance.font.pixelSize.small
@@ -214,6 +215,7 @@ Item { // Notification item area
                 }
             }
 
+            MessageReply { entry: root.liveEntry }
             ColumnLayout { // Expanded content
                 id: expandedContentColumn
                 Layout.fillWidth: true
