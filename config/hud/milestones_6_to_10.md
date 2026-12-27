@@ -54,7 +54,7 @@ Report per the required format.
 
 3. **Fullscreen.** Verify default behavior first. Build nothing if the bar already hides. Do not set `exclusiveZone` to 0 at runtime.
 
-4. **Keybinds.** Verify every shell keybind uses `qs -c ii ipc call <target> toggle` using the M0 IPC list. Migrate `exec` to `ipc call` where needed. Do not invent chords.
+4. **Keybinds.** Verify every shell keybind uses `qs -c inkit ipc call <target> toggle` using the M0 IPC list. Migrate `exec` to `ipc call` where needed. Do not invent chords.
 
 5. **Multi-monitor.** Bar only on primary. No bar on headless output.
 

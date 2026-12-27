@@ -3,7 +3,7 @@ set -euo pipefail
 
 TOKENS_FILE="$HOME/.config/hud/tokens.json"
 LUA_OUTPUT="$HOME/.config/hypr/hud-tokens.lua"
-QML_OUTPUT="$HOME/.config/quickshell/ii/modules/common/HudTokens.qml"
+QML_OUTPUT="$HOME/.config/quickshell/inkit/modules/common/HudTokens.qml"
 STATE_COLORS="$HOME/.local/state/quickshell/user/generated/colors.json"
 
 if [ ! -f "$TOKENS_FILE" ]; then

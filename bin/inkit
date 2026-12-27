@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Inkit command: start, restart or control the shell.
+set -euo pipefail
+case ${1:-help} in
+    start) exec systemctl --user start quickshell.service ;;
+    stop) exec systemctl --user stop quickshell.service ;;
+    restart) exec systemctl --user restart quickshell.service ;;
+    status) exec systemctl --user status quickshell.service --no-pager ;;
+    settings) exec qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/inkit/settings.qml" ;;
+    call) shift; exec qs -c inkit ipc call "$@" ;;
+    actions) exec qs -c inkit ipc show ;;
+    help|-h|--help) echo "usage: inkit start|stop|restart|status|settings|actions|call TARGET FUNCTION [ARGS]" ;;
+    *) echo "inkit: unknown command '$1'. Run: inkit help" >&2; exit 2 ;;
+esac

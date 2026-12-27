@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
+last=0
 apply() {
     local profile cap disable=0
     profile=$(powerprofilesctl get 2>/dev/null || echo balanced)
     cap=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || true)
     if [[ -n "${cap:-}" && "$cap" -lt 20 ]]; then disable=1; fi
     if [[ "$profile" == "power-saver" ]]; then disable=1; fi
+    # Only act on a change, so effects the user switched off stay off.
+    if [[ "$disable" == "$last" ]]; then return; fi
+    last=$disable
     if [[ "$disable" -eq 1 ]]; then
         hyprctl eval 'hl.config({ animations = { enabled = false }, decoration = { blur = { enabled = false } } })' >/dev/null 2>&1 || true
     else

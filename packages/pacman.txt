@@ -1,4 +1,4 @@
-# Core Arch packages for the Hyprland + Quickshell "ii" setup.
+# Core Arch packages for the Hyprland + Inkit setup.
 # One package per line; '#' comments and blank lines are ignored.
 # Installer installs only the missing ones with: sudo pacman -S --needed <pkgs>
 

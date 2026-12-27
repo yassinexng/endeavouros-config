@@ -9,7 +9,7 @@ This directory maps one wallpaper-derived Material 3 palette onto every app.
   `~/.config/hud/scripts/generate.sh`
   Source of truth: `~/.config/hud/tokens.json`
 - Wallpaper -> palette:
-  `~/.config/quickshell/ii/scripts/colors/switchwall.sh`
+  `~/.config/quickshell/inkit/scripts/colors/switchwall.sh`
   (that script is the only caller that invokes matugen)
 
 ## Template -> output map (from `config.toml`)

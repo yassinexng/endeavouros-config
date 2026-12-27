@@ -14,6 +14,7 @@ import configparser
 import curses
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,7 +36,7 @@ COMPONENTS = [
      "brave-bin, cursor theme, fonts (packages/aur-optional.txt)"),
     ("hypr", "Hyprland config -> ~/.config/hypr", True,
      "hyprland.lua, hud-tokens.lua, hypridle.conf, hyprlock"),
-    ("quickshell", "Quickshell 'ii' shell -> ~/.config/quickshell/ii", True,
+    ("quickshell", "Inkit shell -> ~/.config/quickshell/inkit", True,
      "Ink rail, sidebars and adaptive theme (INK_REMOTE_ART=0 for local covers only)"),
     ("waffle", "Waffle alt panel family (dormant)", True,
      "Optional Windows-style family; loads only if panelFamily=waffle"),
@@ -197,16 +198,29 @@ def backup_path_for(target):
     return BACKUP_DIR / rel
 
 
+def back_up(ctx, dst):
+    """Move dst into this run's backup. The first copy is the user's own, so a
+    second deployment to the same place never replaces it."""
+    if not (dst.exists() or dst.is_symlink()):
+        return
+    bak = backup_path_for(dst)
+    if bak.exists() or bak.is_symlink():
+        if dst.is_dir() and not dst.is_symlink():
+            shutil.rmtree(dst)
+        else:
+            dst.unlink()
+        return
+    bak.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(dst), str(bak))
+    ctx.log(f"  backup: {dst} -> {bak}")
+
+
 def deploy_dir(ctx, src, dst, subst_home=False):
     """Move existing dst to backup, then copy src->dst (or log in dry-run)."""
     if ctx.dry:
         ctx.log(f"  would deploy {src} -> {dst}")
         return
-    if dst.exists() or dst.is_symlink():
-        bak = backup_path_for(dst)
-        bak.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(dst), str(bak))
-        ctx.log(f"  backup: {dst} -> {bak}")
+    back_up(ctx, dst)
     dst.mkdir(parents=True, exist_ok=True)
     for p in src.rglob("*"):
         if p.is_dir():
@@ -231,11 +245,7 @@ def deploy_file(ctx, src, dst, subst_home=False):
     if ctx.dry:
         ctx.log(f"  would deploy {src} -> {dst}")
         return
-    if dst.exists() or dst.is_symlink():
-        bak = backup_path_for(dst)
-        bak.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(dst), str(bak))
-        ctx.log(f"  backup: {dst} -> {bak}")
+    back_up(ctx, dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     if subst_home:
         dst.write_text(src.read_text().replace("__HOME__", str(HOME)))
@@ -290,17 +300,20 @@ def apply_component(ctx, cid):
         deploy_dir(ctx, REPO / "config/hypr", HOME / ".config/hypr",
                    subst_home=True)
     elif cid == "quickshell":
-        deploy_dir(ctx, REPO / "config/quickshell/ii",
-                   HOME / ".config/quickshell/ii")
-        settings = HOME / '.config/illogical-impulse/config.json'
-        if not settings.exists():
-            deploy_file(ctx, REPO / 'config/illogical-impulse/config.json', settings, subst_home=True)
+        deploy_dir(ctx, REPO / "config/quickshell/inkit",
+                   HOME / ".config/quickshell/inkit")
+        settings = HOME / '.config/inkit/config.json'
+        previous = HOME / '.config/illogical-impulse/config.json'  # name used before Inkit
+        if not settings.exists() and previous.is_file():
+            deploy_dir(ctx, previous.parent, settings.parent)
+        elif not settings.exists():
+            deploy_file(ctx, REPO / 'config/inkit/config.json', settings, subst_home=True)
     elif cid == "waffle":
-        base = HOME / ".config/quickshell/ii"
-        deploy_dir(ctx, REPO / "config/quickshell/ii/modules/waffle",
+        base = HOME / ".config/quickshell/inkit"
+        deploy_dir(ctx, REPO / "config/quickshell/inkit/modules/waffle",
                    base / "modules/waffle")
         deploy_file(ctx,
-                    REPO / "config/quickshell/ii/panelFamilies/WaffleFamily.qml",
+                    REPO / "config/quickshell/inkit/panelFamilies/WaffleFamily.qml",
                     base / "panelFamilies/WaffleFamily.qml")
         ctx.log("  waffle is dormant unless panelFamily=waffle")
     elif cid == "hud":
@@ -329,10 +342,7 @@ def apply_component(ctx, cid):
         if ctx.dry:
             ctx.log(f"  would symlink {link} -> quickshell")
         else:
-            if link.exists() or link.is_symlink():
-                backup = backup_path_for(link)
-                backup.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(link), str(backup))
+            back_up(ctx, link)
             os.symlink("quickshell", link)
             ctx.log(f"  symlink: {link} -> quickshell")
     elif cid == "systemd":
@@ -427,9 +437,9 @@ def apply_all(sel, dry):
                 apply_component(ctx, cid)
             except Exception as e:  # keep going; report at end
                 ctx.log(f"  ERROR: {e}")
-    conf = save_choices(sel)
-    ctx.log(f"saved choices -> {conf}")
-    ctx.log("done. Start Hyprland or run: qs -c ii")
+    if not dry:
+        ctx.log(f"saved choices -> {save_choices(sel)}")
+    ctx.log("done. Start Hyprland or run: qs -c inkit")
     return ctx.lines
 
 
@@ -455,13 +465,9 @@ def do_check(sel):
         warnings.append("hyprland binary not found (config needs >= 0.55, Lua API)")
     else:
         warnings.append(f"hyprland: {hv}")
-        try:
-            ver = tuple(int(x) for x in hv.split(":")[-1].strip().split(".")[:2]
-                        if x.isdigit())
-            if ver and ver < (0, 55):
-                warnings.append("hyprland < 0.55: Lua config (hl.*) may not load")
-        except ValueError:
-            pass
+        ver = re.search(r"(\d+)\.(\d+)", hv)
+        if ver and tuple(map(int, ver.groups())) < (0, 55):
+            warnings.append("hyprland < 0.55: Lua config (hl.*) may not load")
     qs = binary_version("quickshell") or binary_version("quickshell.bin")
     if qs is None and not (HOME / ".local/bin/quickshell.bin").is_file():
         warnings.append("quickshell not found (extra pkg is 0.3.x; "
@@ -474,8 +480,8 @@ def do_check(sel):
                         "(XCURSOR_THEME falls back gracefully)")
     pairs = [
         ("hypr", REPO / "config/hypr", HOME / ".config/hypr"),
-        ("quickshell", REPO / "config/quickshell/ii",
-         HOME / ".config/quickshell/ii"),
+        ("quickshell", REPO / "config/quickshell/inkit",
+         HOME / ".config/quickshell/inkit"),
         ("hud", REPO / "config/hud", HOME / ".config/hud"),
         ("matugen", REPO / "config/matugen", HOME / ".config/matugen"),
     ]
@@ -503,74 +509,85 @@ def do_check(sel):
 
 # ---------------------------------------------------------------- TUI
 def tui(sel):
-    lines = ["Ink  /  Hyprland + Quickshell  /  Component setup",
-             "space toggle | a/n all/none | d dry-run | enter apply | q quit"]
-    state = {"idx": 0, "dry": False}
-    hv_str = binary_version("hyprland") or "not found"
-    qs_str = binary_version("quickshell") or "not found"
+    log = []
+    state = {"idx": 0, "top": 0, "dry": False, "status": "Nothing changes until you press Enter."}
+    versions = [f"{name} {'found' if shutil.which(name.lower()) else 'not found'}"
+                for name in ("Hyprland", "Quickshell")]
 
     def draw(stdscr):
-        stdscr.clear()
+        stdscr.erase()
         h, w = stdscr.getmaxyx()
-        stdscr.addstr(0, 0, lines[0], curses.A_BOLD)
-        stdscr.addstr(1, 0, lines[1])
-        stdscr.addstr(2, 0, f"dry-run: {'ON' if state['dry'] else 'off'}"
-                             f"   backup: {BACKUP_DIR}")
-        stdscr.addstr(3, 0, f"distro: {DISTRO_PRETTY} (id={DISTRO_ID})"
-                             f"   hyprland: {hv_str}   quickshell: {qs_str}")
-        for i, (cid, label, _on, desc) in enumerate(COMPONENTS):
-            mark = "[x]" if sel[cid] else "[ ]"
-            row = 4 + i
-            if row >= h - 8:
-                break
-            attr = curses.A_REVERSE if i == state["idx"] else curses.A_NORMAL
-            stdscr.addstr(row, 0, f"{mark} {label}", attr)
-            if i == state["idx"]:
-                stdscr.addstr(row + 1, 4, desc[:max(w - 5, 0)],
-                              curses.A_DIM)
-        log_h = 6
-        top = max(h - log_h, 0)
-        stdscr.addstr(top, 0, "-" * (w - 1))
-        for j, line in enumerate(lines[-log_h:]):
-            stdscr.addstr(top + 1 + j, 0, line[:w - 1])
+
+        def put(row, text, attr=curses.A_NORMAL):
+            if 0 <= row < h and w > 1:
+                stdscr.addnstr(row, 0, text, w - 1, attr)
+
+        put(0, "Ink setup  /  Hyprland + Quickshell", curses.A_BOLD)
+        put(1, "  ".join([DISTRO_PRETTY, *versions]), curses.A_DIM)
+        log_rows = min(len(log), max(0, min(6, h - 12)))
+        rows = max(1, h - 7 - log_rows)
+        # Scroll so the selected component is always visible.
+        state["top"] = min(max(state["top"], state["idx"] - rows + 1), state["idx"])
+        for row, (cid, label, _on, _desc) in enumerate(COMPONENTS[state["top"]:state["top"] + rows]):
+            selected = state["top"] + row == state["idx"]
+            put(3 + row, f"{'>' if selected else ' '} [{'x' if sel[cid] else ' '}] {label}",
+                curses.A_REVERSE if selected else curses.A_NORMAL)
+        for i, line in enumerate(log[-log_rows:] if log_rows else []):
+            put(h - 4 - log_rows + i, line, curses.A_DIM)
+        put(h - 4, COMPONENTS[state["idx"]][3])
+        put(h - 3, ("PREVIEW ONLY. " if state["dry"] else "") + state["status"], curses.A_BOLD)
+        put(h - 2, f"Existing files move to {BACKUP_DIR}", curses.A_DIM)
+        put(h - 1, "Up/Down move  Space select  a all  n none  d preview  Enter install  q quit")
         stdscr.refresh()
+
+    def install(stdscr):
+        ctx = Ctx(dry_run=state["dry"], log=log.append)
+        ctx.stdscr = stdscr
+        chosen = [cid for cid, *_ in COMPONENTS if sel[cid]]
+        failed = []
+        for n, cid in enumerate(chosen, 1):
+            log.append(f"[{cid}]")
+            state["status"] = f"{n}/{len(chosen)}  {cid}..."
+            draw(stdscr)
+            try:
+                apply_component(ctx, cid)
+            except Exception as e:  # keep going; name the failures at the end
+                failed.append(cid)
+                log.append(f"  ERROR: {e}")
+        if not chosen:
+            state["status"] = "Select at least one component first."
+        elif failed:
+            state["status"] = "Failed: " + ", ".join(failed) + ". The rest finished."
+        elif state["dry"]:
+            state["status"] = "No files changed. Press d, then Enter to install."
+        else:
+            save_choices(sel)
+            state["status"] = "Done. Log in to Hyprland, or press q to quit."
 
     def run(stdscr):
         stdscr.keypad(True)
-        curses.curs_set(0)
+        try:
+            curses.curs_set(0)
+        except curses.error:
+            pass  # some terminals cannot hide the cursor
         while True:
             draw(stdscr)
             ch = stdscr.getch()
-            if ch == ord("q"):
-                break
-            elif ch in (curses.KEY_DOWN, ord("j")):
+            if ch in (ord("q"), 27):
+                return
+            if ch in (curses.KEY_DOWN, ord("j")):
                 state["idx"] = (state["idx"] + 1) % len(COMPONENTS)
             elif ch in (curses.KEY_UP, ord("k")):
                 state["idx"] = (state["idx"] - 1) % len(COMPONENTS)
             elif ch == ord(" "):
                 cid = COMPONENTS[state["idx"]][0]
                 sel[cid] = not sel[cid]
-            elif ch == ord("a"):
-                for k in sel:
-                    sel[k] = True
-            elif ch == ord("n"):
-                for k in sel:
-                    sel[k] = False
+            elif ch in (ord("a"), ord("n")):
+                sel.update(dict.fromkeys(sel, ch == ord("a")))
             elif ch == ord("d"):
                 state["dry"] = not state["dry"]
             elif ch in (curses.KEY_ENTER, 10, 13):
-                ctx = Ctx(dry_run=state["dry"], log=lines.append)
-                ctx.stdscr = stdscr
-                for cid, *_ in COMPONENTS:
-                    if sel[cid]:
-                        lines.append(f"[{cid}]")
-                        try:
-                            apply_component(ctx, cid)
-                        except Exception as e:
-                            lines.append(f"  ERROR: {e}")
-                save_choices(sel)
-                lines.append("done (choices saved). q to quit, enter to re-apply.")
-        return sel
+                install(stdscr)
 
     curses.wrapper(run)
     return sel

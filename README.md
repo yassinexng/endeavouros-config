@@ -31,7 +31,9 @@ Browse local files or search Wallhaven. **Similar tones** finds images in the sa
 
 Open the media player from the rail and turn on **Album wallpaper**. While music plays, Ink samples the cover art, tints the shell and picks the closest color match from your wallpaper collection.
 
-![One Spotify player showing the Grace album cover and playback controls, with Album wallpaper switched on over a blue mountain landscape](screenshots/album-toggle.webp)
+**Same track, two looks:** *Terminal Lucidity* with sync **off** on the left (red mountains) and **on** on the right (a starry night).
+
+![Side-by-side Spotify panels playing Terminal Lucidity. The Album wallpaper toggle is off against red mountains and on against a dark, starry sky.](screenshots/album-toggle.webp)
 
 </details>
 
@@ -82,20 +84,20 @@ The slim rail marks occupied workspaces. Click a number or roll the wheel to swi
 <details>
 <summary>Calendar, media, sound, Wi-Fi, Bluetooth, battery, devices, notifications and power</summary>
 
-- **Clock → Calendar:** browse months and ISO week numbers. The sidebar calendar also marks events from a local iCalendar file or configured feed.
-- **Music → Media Player:** artwork, progress, playback, lyrics and album matching. A separate media view is available with `qs -c ii ipc call mediaControls toggle`.
+- **Clock → Calendar:** browse months and ISO week numbers. The **12h / 24h** button beside the time switches the rail, desktop and search clocks together. The sidebar calendar also marks events from a local iCalendar file or configured feed.
+- **Music → Media Player:** artwork, progress, playback, lyrics and album matching. A separate media view is available with `qs -c inkit ipc call mediaControls toggle`.
 - **Volume → Mixer:** select PipeWire output and microphone independently, mute either and expand **Applications** for individual streams. Scroll the sound or radio buttons for volume; middle-click for the mixer.
 - **Gain:** 100% is 0 dB of software gain. **Allow >100%** permits up to 150% subject to protection settings. Extra gain can clip. Closing the panel resets permission, not volume. Use **100%** to bring it down. **Clarity / Bypass** needs a local speaker hook.
 - **Wi-Fi:** scan, connect, update passwords, reconnect, disconnect or forget a network. See signal, address, rate and security. The Proton VPN control and login connector expect a NetworkManager profile named `proton`.
 - **Bluetooth:** power, scan, pair, connect, disconnect, forget and see device battery levels when reported.
 - **Battery & Power:** charge history, time remaining or time to full, wattage, health and Saver, Balanced or Performance profiles. Configure low-battery alerts and optional automatic suspend.
-- **Devices → Set up:** check USB, Wi-Fi or Tailscale, pair a phone or configure its hotspot. The **Connected** view enables phone mirroring and desktop SSH/SFTP independently. See [local requirements](#notes).
+- **Devices → Connect:** see whether your phone and desktop are online or when they were last seen. Open the phone screen, a desktop terminal or its files, or pair a phone over USB, Wi-Fi, Tailscale or its hotspot. See [local requirements](#notes).
 - **Notifications:** popups follow the rail edge. Type `>notifications` in search for grouped history, actions, Do Not Disturb and clear-all. **Power** opens the [session menu](#lock-and-session).
 
 </details>
 
 - **Right · Super+A or Super+N:** control center with media, notifications, calendar, to-do, Pomodoro and stopwatch. Edit quick toggles, switch between classic and Android-style layouts, or enable volume, mic and brightness sliders.
-- **Left · `>left` in search:** pin or detach the system dashboard with CPU, memory, disk and shortcuts for a terminal, Btop and a snip. Optional tabs include translation, chat with a configured provider and anime image search.
+- **Left · `>left` or `>resources` in search:** pin or detach the system dashboard with CPU, memory, disk and shortcuts for a terminal, Btop and a snip. Optional tabs include translation, chat with a configured provider and anime image search.
 - **On-screen displays:** see volume beside the rail, brightness near the bottom of the focused display and a brief Caps Lock label. Other indicators cover microphone, gamma, keyboard layout and power profile.
 
 <details>
@@ -132,13 +134,13 @@ Some notifications need a unique visible chat row. Worker notifications can bypa
 ### Capture, OCR and translation
 
 - **Quick screenshot:** freeze the screen before selecting a region, window or full screen. The result goes to the clipboard as a PNG.
-- **Region selector:** `qs -c ii ipc call region screenshot` opens the shell snipper with target hints, rectangle or circle selection and optional Satty or Swappy annotation. Replace `screenshot` with `ocr` for local Tesseract text, `record` or `recordWithSound` for `wf-recorder`.
-- **Translation:** the left sidebar translates typed text with `trans`. `qs -c ii ipc call screenTranslator translate` overlays translations on the screen. **This uploads a screenshot to Google Cloud and requires a service account key.** The `region search` action also uploads the selection for Google Lens.
+- **Region selector:** `qs -c inkit ipc call region screenshot` opens the shell snipper with target hints, rectangle or circle selection and optional Satty or Swappy annotation. Replace `screenshot` with `ocr` for local Tesseract text, `record` or `recordWithSound` for `wf-recorder`.
+- **Translation:** the left sidebar translates typed text with `trans`. `qs -c inkit ipc call screenTranslator translate` overlays translations on the screen. **This uploads a screenshot to Google Cloud and requires a service account key.** The `region search` action also uploads the selection for Google Lens.
 
 ### Gaming, stats and privacy
 
 - **Stats panel:** CPU, GPU, RAM, temperature, free disk space, network rates and a traffic graph. See top processes with PID and resource use. **End process** asks for confirmation and checks ownership, protected processes and start time. GPU and sensor data depend on hardware.
-- **Overlay:** run `qs -c ii ipc call overlay toggle` for movable, pinnable widgets: crosshair, MangoHud FPS limiter, floating reference image, recorder, resource graphs, mixer and notes. Pinned widgets can pass clicks through.
+- **Overlay:** run `qs -c inkit ipc call overlay toggle` for movable, pinnable widgets: crosshair, MangoHud FPS limiter, floating reference image, recorder, resource graphs, mixer and notes. Pinned widgets can pass clicks through.
 - **Privacy view:** locking, detected capture or **Presentation** hides grouped notification contents and suppresses new popups. History can still be saved. Before sharing, select Presentation and check what’s visible: detection can miss a capture, and desktop tasks and stats can remain on screen.
 
 <details>
@@ -242,17 +244,15 @@ Release the opening chord, then use the keys below. The resize step starts at 10
 
 Use a regular desktop account with a systemd user session. **Back up your personal configuration first.** Setup replaces entire configuration directories and installs user commands, including `qs` and `spotify`. At login, Hyprland tries to mute the mic, switch off Bluetooth and disable the camera. The camera needs a hardware helper.
 
-Copy the clone URL from **Code** and substitute it for `REPOSITORY_URL`:
-
 ```bash
-git clone REPOSITORY_URL endeavouros-config
+git clone https://github.com/yassinexng/endeavouros-config.git
 cd endeavouros-config
 ./initiate.sh
 ```
 
 Confirm the prompts. If you’re already in Hyprland, setup reloads it and restarts Quickshell. From GNOME or KDE, log out and select **Hyprland** at the login screen. Press **Super+W** to choose your first wallpaper.
 
-**Bring your own images or use Wallhaven.** A first-run wallpaper is included. The collection pictured above isn’t bundled in this checkout.
+**92 landscapes are included** and copied to `Pictures/Ink`. Add your own images or find more on Wallhaven.
 
 - `./initiate.sh --dry-run` — preview package candidates without changes. Run this instead of the last line to look first.
 - `./initiate.sh --no-packages` — reuse installed dependencies. Both options need Python 3.
@@ -264,7 +264,7 @@ Confirm the prompts. If you’re already in Hyprland, setup reloads it and resta
 - Setup detects Arch derivatives, Ubuntu/Debian, Fedora and openSUSE. Package availability varies. Use `sudo` or `doas` for the package manager; don’t run the installer as root.
 - The guided installer checks for Lua-capable [Hyprland](https://wiki.hypr.land/Getting-Started/Installation/) 0.55+ (tested on 0.57), `hyprctl`, [Quickshell](https://quickshell.org/docs/guide/install-setup/) with Qt 6, `systemctl`, `jq`, ImageMagick 7, Alacritty, Pillow and `psutil` for system Python. It validates the Lua config before replacing desktop files.
 - Missing requirements? Install the listed tools for your release and rerun setup. Package installation happens **before** validation. Package detection doesn’t mean every distribution has been tested.
-- **Arch:** `./install.sh` opens the component selector in a terminal. Without a terminal it **applies** saved or default choices. Use `./install.sh --list` for components, `./install.sh --check` for drift and `./install.sh --apply --preset minimal --dry-run` to preview the minimal selection. The selector can save choices even on a dry run.
+- **Arch:** `./install.sh` opens the component selector in a terminal. Without a terminal it **applies** saved or default choices. Use `./install.sh --list` for components, `./install.sh --check` for drift and `./install.sh --apply --preset minimal --dry-run` to preview the minimal selection. In the selector, press `d` to preview without changing files.
 - Optional AUR packages need `yay` or `paru`. GRUB and SDDM themes are manual. The Spotify ad-block option is off by default. The Arch selector lists Spotify desktop launchers separately.
 
 </details>
@@ -272,11 +272,11 @@ Confirm the prompts. If you’re already in Hyprland, setup reloads it and resta
 <details>
 <summary>What gets replaced and how to roll back</summary>
 
-The installer moves replaced targets into `.config-backups/dots_<timestamp>/`, preserving their relative paths. Keep the printed location. It seeds `.config/illogical-impulse/config.json` only if absent and skips existing wallpaper files.
+The installer moves replaced targets into `.config-backups/dots_<timestamp>/`, preserving their relative paths. Keep the printed location. It seeds `.config/inkit/config.json` only if absent and skips existing wallpaper files.
 
 - **Manual recovery:** log out of Hyprland, set aside the replacement files and move the saved files or directories back to their original relative locations. Review newly added files, enabled user units and packages separately. A failed run can leave partial changes; there’s no automatic rollback.
-- **Settings only:** from `config/quickshell/ii`, run `python3 scripts/ink_settings.py checkpoint` before editing. Use `python3 scripts/ink_settings.py undo` for the previous write or `python3 scripts/ink_settings.py restore` for the checkpoint.
-- **Shell only, fresh profile:** from the repository root, `python3 config/quickshell/ii/scripts/apply-arch.py --installer "$PWD" --dry-run` checks a committed revision and refuses an existing `ii` directory. Replace `--dry-run` with `--apply` to install. The matching `revert-arch.sh` archives only a marked deployment as `ii.removed` and preserves settings.
+- **Settings only:** from `config/quickshell/inkit`, run `python3 scripts/ink_settings.py checkpoint` before editing. Use `python3 scripts/ink_settings.py undo` for the previous write or `python3 scripts/ink_settings.py restore` for the checkpoint.
+- **Shell only, fresh profile:** from the repository root, `python3 config/quickshell/inkit/scripts/apply-arch.py --installer "$PWD" --dry-run` checks a committed revision and refuses an existing `ii` directory. Replace `--dry-run` with `--apply` to install. The matching `revert-arch.sh` archives only a marked deployment as `ii.removed` and preserves settings.
 
 </details>
 
@@ -288,24 +288,35 @@ Open **Inkit Studio** with **Super+,**. Choose **More settings** for fonts, lang
 - **Sidebar & Mission Control:** choose left, top, right or bottom, undo the move or disable Stage on Super. Per-display `inkEdge` overrides win. Top and bottom use horizontal travel.
 - **Rail controls:** move each button between three zones or turn it off. Add an extra Network shortcut, assign Bluetooth or the sidebar to right-click, inspect its source or undo the edit. Restore a hidden rail with Ctrl+R in Studio.
 - **Search & motion:** show the wallpaper clock in search or reduce motion. **Sound:** preview Studio, Ink or Line sliders and toggle battery, Pomodoro and notification sounds separately.
-- **Accessibility:** keyboard navigation, labeled controls, focus rings, adjustable fonts and cheatsheet sizes, night light and an anti-flash shader. Open the on-screen keyboard with `qs -c ii ipc call osk toggle` (requires `ydotool`).
+- **Accessibility:** keyboard navigation, labeled controls, focus rings, adjustable fonts and cheatsheet sizes, night light and an anti-flash shader. Open the on-screen keyboard with `qs -c inkit ipc call osk toggle` (requires `ydotool`).
 
 <details>
 <summary>Live controls, themes and diagnostics</summary>
 
+The `inkit` command covers the everyday jobs:
+
+| Command | Effect |
+| --- | --- |
+| `inkit start` / `stop` / `restart` / `status` | Control the shell service |
+| `inkit settings` | Open Studio |
+| `inkit actions` | List everything the shell can be told to do |
+| `inkit call search toggle` | Run one of those actions |
+
+Upgrading from an older copy: the shell now lives in `~/.config/quickshell/inkit` and its settings in `~/.config/inkit`. The installer copies your old settings and leaves the old folders in place.
+
 ```bash
-qs -c ii ipc call inkFx palette
-qs -c ii ipc call inkFx theme wallpaper
-qs -c ii ipc call inkFx set flight false
-qs -c ii ipc call inkScene status
-qs -c ii ipc call inkStage status
-qs -c ii ipc call inkMotion status
-python3 config/quickshell/ii/scripts/ink_system.py doctor
+qs -c inkit ipc call inkFx palette
+qs -c inkit ipc call inkFx theme wallpaper
+qs -c inkit ipc call inkFx set flight false
+qs -c inkit ipc call inkScene status
+qs -c inkit ipc call inkStage status
+qs -c inkit ipc call inkMotion status
+python3 config/quickshell/inkit/scripts/ink_system.py doctor
 ```
 
 - `inkFx theme` accepts `dynamic`, `wallpaper` or `fixed`. Set `flight` back to `true` for Stage flights. **Reduce motion** or `HUD_REDUCE_MOTION=1` shortens shell animations and disables decorative effects. Stage flights and Hyprland animations have separate controls.
-- Matugen templates cover Alacritty, Kitty, GTK, Hyprlock, Fuzzel, Wofi and Micro. Ink JPEGs take a direct path that skips app exports. Apps may need a reload. The [shell scripts](config/quickshell/ii/scripts/) include paired apply/revert tools for theme fragments and an opt-in AC idle performance hold.
-- See the [portable theme](config/quickshell/ii/examples/portable-theme.json), [Network module](config/quickshell/ii/examples/connections-module.json) and [settings schema](config/quickshell/ii/scripts/ink_schema.py). Use `INK_SESSION_ACTIONS=0` before starting a test shell to preview session actions.
+- Matugen templates cover Alacritty, Kitty, GTK, Hyprlock, Fuzzel, Wofi and Micro. Ink JPEGs take a direct path that skips app exports. Apps may need a reload. The [shell scripts](config/quickshell/inkit/scripts/) include paired apply/revert tools for theme fragments and an opt-in AC idle performance hold.
+- See the [portable theme](config/quickshell/inkit/examples/portable-theme.json), [Network module](config/quickshell/inkit/examples/connections-module.json) and [settings schema](config/quickshell/inkit/scripts/ink_schema.py). Use `INK_SESSION_ACTIONS=0` before starting a test shell to preview session actions.
 
 </details>
 
@@ -315,8 +326,8 @@ python3 config/quickshell/ii/scripts/ink_system.py doctor
 |---|---|
 | [initiate.sh](initiate.sh) · [install.sh](install.sh) · [tui](tui/) · [packages](packages/) | Guided setup, Arch selector, package lists and backup logic |
 | [config/hypr](config/hypr/) | Live `hyprland.lua`, idle and lock settings, HUD tokens |
-| [config/quickshell/ii](config/quickshell/ii/) | Shell, Studio, panel families, modules, services and scripts |
-| [config/illogical-impulse](config/illogical-impulse/) | Initial visual settings |
+| [config/quickshell/inkit](config/quickshell/inkit/) | Shell, Studio, panel families, modules, services and scripts |
+| [config/inkit](config/inkit/) | Initial visual settings |
 | [HUD](config/hud/) · [Matugen](config/matugen/) · [fonts](fonts/) | Token generator, theme templates and Material Symbols Rounded (Apache-2.0) |
 | [Alacritty](config/alacritty/) · [Kitty](config/kitty/) · [GTK 3](config/gtk-3.0/) · [GTK 4](config/gtk-4.0/) | Terminal and toolkit configuration |
 | [bin](bin/) · [systemd](systemd/) | User commands, `qs` launcher, services and timers |
@@ -358,5 +369,7 @@ python3 config/quickshell/ii/scripts/ink_system.py doctor
 </details>
 
 ## Credits
+
+Licensed under [GPL-3.0](LICENSE), the license of the dotfiles Inkit builds on.
 
 Inkit builds on [end-4's illogical-impulse dotfiles](https://github.com/end-4/dots-hyprland), [Quickshell](https://quickshell.org/) and [Hyprland](https://hypr.land/). Inkit's design work includes the rail and workspace flights, desktop task and media layout, adaptive palette, sound controls and Studio. The `ii` name and IPC paths are retained for compatibility. See the upstream repositories and bundled license notices for the terms that apply to their code and assets.

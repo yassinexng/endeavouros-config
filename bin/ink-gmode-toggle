@@ -7,11 +7,11 @@ profile=$(printf '%s\n' "$out" | tail -n1)
 case "$profile" in
   performance)
     hyprctl eval 'hl.config({ render = { direct_scanout = 2 }, decoration = { blur = { enabled = false } }, animations = { enabled = false }, general = { gaps_in = 0, gaps_out = 0 } })' >/dev/null 2>&1 || true
-    qs -c ii ipc call bar close >/dev/null 2>&1 || true
+    qs -c inkit ipc call bar close >/dev/null 2>&1 || true
     ;;
   *)
     hyprctl reload >/dev/null 2>&1 || true
-    qs -c ii ipc call bar open >/dev/null 2>&1 || true
+    qs -c inkit ipc call bar open >/dev/null 2>&1 || true
     ;;
 esac
 printf '%s\n' "${profile:-unknown}" > "$state/gmode"

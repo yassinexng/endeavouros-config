@@ -3,7 +3,7 @@ set -euo pipefail
 
 TOKENS_FILE="$HOME/.config/hud/tokens.json"
 LUA_FILE="$HOME/.config/hypr/hud-tokens.lua"
-QML_FILE="$HOME/.config/quickshell/ii/modules/common/HudTokens.qml"
+QML_FILE="$HOME/.config/quickshell/inkit/modules/common/HudTokens.qml"
 if grep -q 'property color wallTint:' "$QML_FILE"; then
     python3 - "$TOKENS_FILE" "$QML_FILE" <<'PY'
 import json, re, sys

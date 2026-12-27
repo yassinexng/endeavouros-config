@@ -10,5 +10,5 @@ if [ -p /dev/stdin ]; then
         exit 127
     fi
 else
-    exec qs -c ii ipc call search toggle
+    exec qs -c inkit ipc call search toggle
 fi

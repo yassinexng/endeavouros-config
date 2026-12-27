@@ -7,7 +7,6 @@ then switches back to balanced mode to kick the charging EC/controller into gear
 """
 import time
 import subprocess
-import os
 import sys
 
 AC_ONLINE_PATH = "/sys/class/power_supply/AC/online"
@@ -42,30 +41,20 @@ def trigger_boost():
         print(f"[PowerChargeDaemon] Error during boost: {e}", file=sys.stderr, flush=True)
 
 def main():
-    print("[PowerChargeDaemon] Starting background power charger daemon...", flush=True)
-    last_ac = read_file(AC_ONLINE_PATH)
-    last_boost_time = 0
-
+    print("[PowerChargeDaemon] Watching for a charger that does not start charging.", flush=True)
+    # One boost per plug-in: a full or limited battery also reports "Not charging".
+    boosted = read_file(AC_ONLINE_PATH) == "1"
     while True:
-        try:
-            ac_online = read_file(AC_ONLINE_PATH)
-            bat_status = read_file(BAT_STATUS_PATH)
-            now = time.time()
-
-            # Trigger condition:
-            # 1. AC is online (1)
-            # 2. Battery status is "Not charging"
-            # 3. Cooldown of at least 20 seconds between boosts to avoid spam
-            if ac_online == "1" and bat_status.lower() == "not charging":
-                if now - last_boost_time > 20:
-                    last_boost_time = now
+        if read_file(AC_ONLINE_PATH) != "1":
+            boosted = False
+        elif not boosted:
+            time.sleep(5)  # give the battery a moment to report its new state
+            if read_file(AC_ONLINE_PATH) == "1":
+                boosted = True
+                if read_file(BAT_STATUS_PATH).lower() == "not charging":
                     trigger_boost()
+        time.sleep(5)
 
-            last_ac = ac_online
-        except Exception as e:
-            print(f"[PowerChargeDaemon] Loop exception: {e}", file=sys.stderr, flush=True)
-
-        time.sleep(2)
 
 if __name__ == "__main__":
     main()

@@ -112,7 +112,7 @@ local fileManager = "dolphin"
 local menu        = home .. "/.local/bin/dmenu"
 local mod         = "SUPER"
 local qs          = home .. "/.local/bin/qs"
-local ipc         = qs .. " -c ii ipc call "
+local ipc         = qs .. " -c inkit ipc call "
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE >/dev/null 2>&1; systemctl --user reset-failed quickshell.service >/dev/null 2>&1; systemctl --user start quickshell.service")
@@ -363,7 +363,7 @@ hl.bind(mod .. " + Q", hl.dsp.exec_cmd("systemd-run --user --scope -p MemoryHigh
 hl.bind(mod .. " + E", hl.dsp.exec_cmd("systemd-run --user --scope -p MemoryHigh=6G -- " .. fileManager))
 -- SUPER+R enters the resize submap (defined below)
 try(function() hl.bind("Caps_Lock", hl.dsp.global("quickshell:inkCapsLock"), { non_consuming = true, ignore_mods = true }) end)
-hl.bind(mod .. " + D", hl.dsp.exec_cmd("qs -c ii ipc call search toggle"))
+hl.bind(mod .. " + D", hl.dsp.exec_cmd("qs -c inkit ipc call search toggle"))
 hl.bind(mod .. " + T", hl.dsp.exec_cmd(home .. "/.local/bin/ink-tasks --quick"))
 try(function() hl.window_rule({ name = "ink-task-editor", match = { class = "^ink-tasks$" }, float = true, center = true }) end)
 hl.bind(mod .. " + B", hl.dsp.exec_cmd("systemd-run --user --scope -- brave"))
@@ -374,7 +374,7 @@ try(function() hl.bind(mod .. " + P", hl.dsp.window.pseudo()) end)
 
 try(function() hl.bind(mod .. " + SHIFT + M", hl.dsp.exec_cmd(home .. "/.local/bin/noctalia-mic-toggle")) end)
 try(function() hl.bind(mod .. " + SHIFT + C", hl.dsp.exec_cmd(home .. "/.local/bin/noctalia-camera-toggle")) end)
-try(function() hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd(qs .. " -c ii restart")) end)
+try(function() hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd(qs .. " -c inkit restart")) end)
 
 local shot = home .. "/.local/bin/noctalia-screenshot"
 try(function() hl.bind(mod .. " + S", hl.dsp.exec_cmd(shot)) end)
@@ -386,7 +386,7 @@ try(function()
     hl.bind(mod .. " + A",         hl.dsp.exec_cmd(ipc .. "sidebarRight toggle"))
     hl.bind(mod .. " + N",         hl.dsp.exec_cmd(ipc .. "sidebarRight toggle"))
     hl.bind(mod .. " + SHIFT + D", hl.dsp.exec_cmd(ipc .. "theme toggleLightDark"))
-    hl.bind(mod .. " + comma",     hl.dsp.exec_cmd(qs .. " -p " .. home .. "/.config/quickshell/ii/settings.qml"))
+    hl.bind(mod .. " + comma",     hl.dsp.exec_cmd(qs .. " -p " .. home .. "/.config/quickshell/inkit/settings.qml"))
     hl.bind(mod .. " + slash",     hl.dsp.exec_cmd(ipc .. "cheatsheet toggle"))
     hl.bind("ALT + Tab",           hl.dsp.exec_cmd(ipc .. "search workspacesToggle"))
 end)
@@ -515,10 +515,10 @@ end)
 try(function() hl.bind("F4",                     hl.dsp.exec_cmd("playerctl play-pause")) end)
 try(function() hl.bind("F5",                     hl.dsp.exec_cmd(home .. "/.local/bin/ink-keyboard-light")) end)
 try(function() hl.bind("XF86KbdLightOnOff",      hl.dsp.exec_cmd(home .. "/.local/bin/ink-keyboard-light")) end)
-try(function() hl.bind("F6",                     hl.dsp.exec_cmd("qs -c ii ipc call brightness decrement")) end)
-try(function() hl.bind("XF86MonBrightnessDown",   hl.dsp.exec_cmd("qs -c ii ipc call brightness decrement")) end)
-try(function() hl.bind("F7",                     hl.dsp.exec_cmd("qs -c ii ipc call brightness increment")) end)
-try(function() hl.bind("XF86MonBrightnessUp",     hl.dsp.exec_cmd("qs -c ii ipc call brightness increment")) end)
+try(function() hl.bind("F6",                     hl.dsp.exec_cmd("qs -c inkit ipc call brightness decrement")) end)
+try(function() hl.bind("XF86MonBrightnessDown",   hl.dsp.exec_cmd("qs -c inkit ipc call brightness decrement")) end)
+try(function() hl.bind("F7",                     hl.dsp.exec_cmd("qs -c inkit ipc call brightness increment")) end)
+try(function() hl.bind("XF86MonBrightnessUp",     hl.dsp.exec_cmd("qs -c inkit ipc call brightness increment")) end)
 try(function() hl.bind("F8",                     hl.dsp.exec_cmd(home .. "/.local/bin/noctalia-vmon-toggle")) end)
 try(function() hl.bind("XF86Display",            hl.dsp.exec_cmd(home .. "/.local/bin/noctalia-vmon-toggle")) end)
 try(function() hl.bind("F10",                    hl.dsp.exec_cmd(shot)) end)

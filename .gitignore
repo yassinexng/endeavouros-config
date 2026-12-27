@@ -19,5 +19,5 @@ BACKUP/
 # Runtime / editor backup artefacts (never part of the setup)
 *.before-*
 *.orig
-config/quickshell/ii/scripts/cava/ink_output.txt
+config/quickshell/inkit/scripts/cava/ink_output.txt
 config/hud/grub/*.bak*
