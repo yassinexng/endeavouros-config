@@ -117,8 +117,16 @@ Singleton {
     }
     readonly property color albumTint: {
         const colors = albumQuant.colors ?? []
-        // Skip near-black (most covers are black-backed); take the first vivid color.
-        return colors.find(c => c.hslLightness > 0.25) ?? colors[0] ?? HudTokens.wallTint
+        // Every color votes for the hues near it, so a small bright patch cannot speak for the cover.
+        const gap = (a, b) => { const d = Math.abs(a.hslHue - b.hslHue); return Math.min(d, 1 - d) }
+        const chroma = c => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b)
+        const usable = colors.filter(c => c.hslLightness > 0.25)
+        let best = usable[0], most = 0
+        for (const c of usable) {
+            const votes = chroma(c) < 0.06 ? 0 : colors.reduce((sum, o) => sum + (gap(c, o) < 0.09 ? chroma(o) : 0), 0) * (0.5 + chroma(c))
+            if (votes > most) { most = votes; best = c }
+        }
+        return best ?? colors[0] ?? HudTokens.wallTint
     }
     Binding { target: HudTokens; property: "musicTint"; value: root.albumTint }
     Binding {
@@ -138,7 +146,6 @@ Singleton {
     // On each new track, swap the wallpaper for the collection match to the cover color.
     property string lastMatchedFor: ""
     onAlbumArtChanged: matchTimer.restart()
-    onAlbumTintChanged: matchTimer.restart()
     Timer {
         id: matchTimer
         interval: 900
@@ -148,7 +155,7 @@ Singleton {
             const key = Qt.md5(root.albumArt)
             if (key === root.lastMatchedFor) return
             root.lastMatchedFor = key
-            matchProc.exec(["python3", "-I", Quickshell.env("HOME") + "/.local/bin/ink-match-wallpaper", root.albumTint.toString()])
+            matchProc.exec(["python3", "-I", Quickshell.env("HOME") + "/.local/bin/ink-match-wallpaper", root.albumArt.toString()])
         }
     }
     Process {

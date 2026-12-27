@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Print the local wallpaper whose colors sit closest to the argument."""
+"""Print the local wallpaper whose colors sit closest to the cover picture given."""
 import colorsys
 import json
 import os
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 from PIL import Image
 
@@ -30,22 +31,25 @@ def describe(path):
     return [[round(b / (chroma or 1), 4) for b in bands], round(chroma / count, 4), round(value / count, 4)]
 
 
-def score(target, look):
+def score(cover, look):
+    """How far a wallpaper is from the whole cover, not from a single color picked out of it."""
+    want, strength, light = cover
     bands, chroma, value = look
-    h, _, v = colorsys.rgb_to_hsv(*(c / 255 for c in target))
-    strength = (max(target) - min(target)) / 255
-    # A gray cover wants a quiet picture; a vivid one wants its own hue.
-    colorful = min(1, max(0, (strength - 0.05) / 0.04))
+    # A gray cover wants a quiet picture; a colorful one wants its own hues, led by the biggest.
+    colorful = min(1, max(0, (strength - 0.04) / 0.04))
+    lead = [w * w for w in want]
+    total = sum(lead) or 1
     share = 0.0
-    for i, band in enumerate(bands):
-        gap = abs((i + 0.5) / BINS - h)
-        share += band * max(0, 1 - min(gap, 1 - gap) * 360 / 40)
+    for i, w in enumerate(lead):
+        for j, band in enumerate(bands):
+            gap = abs(i - j)
+            share += w / total * band * max(0, 1 - min(gap, BINS - gap) * 360 / BINS / 40)
     hue = 1 - share + 0.35 * abs(chroma - strength)
-    return colorful * hue + (1 - colorful) * chroma * 2.5 + 0.25 * abs(value - v)
+    return colorful * hue + (1 - colorful) * chroma * 2.5 + 0.25 * abs(value - light)
 
 
 def main():
-    target = tuple(int(sys.argv[1].lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
+    target = describe(unquote(sys.argv[1].removeprefix('file://')))
     home = Path.home()
     folders = [home / 'Pictures/Ink']  # the same set Super+W shows
     cache_file = home / '.cache/quickshell/album/wallpaper-looks.json'
