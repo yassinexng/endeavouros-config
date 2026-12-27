@@ -72,6 +72,8 @@ ApplicationWindow {
         }
     ]
     property int currentPage: 0
+    property bool moreSettings: false
+    onCurrentPageChanged: if (currentPage !== 0) moreSettings = true
 
     visible: true
     onClosing: Qt.quit()
@@ -129,7 +131,7 @@ ApplicationWindow {
                     leftMargin: 12
                 }
                 color: Appearance.colors.colOnLayer0
-                text: Translation.tr("Inkit Settings")
+                text: root.moreSettings ? Translation.tr("Inkit Settings") : Translation.tr("Inkit Studio")
                 font {
                     family: Appearance.font.family.title
                     pixelSize: Appearance.font.pixelSize.title
@@ -140,6 +142,13 @@ ApplicationWindow {
                 id: windowControlsRow
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
+                Panels.Chip {
+                    text: root.moreSettings ? 'Studio only' : 'More settings'
+                    onClicked: {
+                        if (root.moreSettings) root.currentPage = 0
+                        root.moreSettings = !root.moreSettings
+                    }
+                }
                 RippleButton {
                     buttonRadius: Appearance.rounding.full
                     implicitWidth: 35
@@ -161,6 +170,7 @@ ApplicationWindow {
             spacing: contentPadding
             Item {
                 id: navRailWrapper
+                visible: root.moreSettings
                 Layout.fillHeight: true
                 Layout.margins: 5
                 implicitWidth: navRail.expanded ? 150 : fab.baseSize

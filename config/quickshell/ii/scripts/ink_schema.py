@@ -92,6 +92,8 @@ def project(data, fields):
                 require(value in ('ii', 'waffle'))
             if path == 'bar.inkEdge':
                 require(value in ('left', 'right', 'top', 'bottom'))
+            if path.startswith('bar.controls.'):
+                require(value in ('start', 'center', 'end', 'hidden'))
             result[path] = value
     return result
 

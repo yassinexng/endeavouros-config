@@ -65,7 +65,7 @@ Flickable {
     }
     ColumnLayout {
         id: contents
-        width: Math.min(940, Math.max(320, studio.width - 64))
+        width: Math.min(1080, Math.max(320, studio.width - 64))
         x: (studio.width-width)/2; y: 32
         spacing: 16
         StyledText { text: 'Make Inkit yours'; font.pixelSize: 26; font.weight: Font.DemiBold; color: HudTokens.colTextHigh }
@@ -131,10 +131,38 @@ Flickable {
             StudioSwitch { label: 'Reduce motion'; keyPath: 'appearance.reduceMotion'; stateValue: Config.options.appearance.reduceMotion }
         }
         GridLayout {
-            Layout.fillWidth: true; columns: contents.width > 780 ? 2 : 1
+            Layout.fillWidth: true; columns: contents.width > 840 ? 2 : 1
             rowSpacing: 16; columnSpacing: 16
         StudioSection {
             heading: 'Rail controls'; glyph: 'view_sidebar'
+            property bool across: ['top','bottom'].includes(Config.options.bar.inkEdge)
+            id: controls
+            Repeater {
+                model: [ ['workspaces','Workspaces'], ['privacy','Devices'], ['clock','Clock'], ['media','Music'], ['session','Power'], ['volume','Volume'], ['wifi','Wi-Fi'], ['bluetooth','Bluetooth'], ['battery','Battery'] ]
+                RowLayout {
+                    id: row
+                    required property var modelData
+                    readonly property string key: modelData[0]
+                    Layout.fillWidth: true
+                    spacing: 4
+                    StyledText {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                        text: row.modelData[1]; elide: Text.ElideRight; color: HudTokens.colText
+                    }
+                    Repeater {
+                        model: ['start','center','end','hidden']
+                        Panels.Chip {
+                            required property string modelData
+                            required property int index
+                            objectName: 'rail-' + row.key + '-' + modelData
+                            text: (controls.across ? ['Left','Center','Right','Off'] : ['Top','Center','Bottom','Off'])[index]
+                            Accessible.name: row.modelData[1] + ': ' + text
+                            selected: Config.options.bar.controls[row.key] === modelData
+                            onClicked: Config.setNestedValue('bar.controls.' + row.key, modelData)
+                        }
+                    }
+                }
+            }
     RowLayout {
         Panels.Chip {
             text: studio.shown ? 'Hide rail' : 'Restore rail (Ctrl+R)'
@@ -148,7 +176,7 @@ Flickable {
     }
     StyledText { visible: studio.failed; text: 'Rail not saved. Check settings and retry.' }
     Panels.Chip {
-        text: studio.network?.enabled ? 'Remove Network' : 'Add Network'
+        text: studio.network?.enabled ? 'Remove extra Network' : 'Add extra Network'
         onClicked: studio.change('button.network', studio.network?.enabled ? null : {
             type: 'button', version: 1, enabled: true, action: 'wifi', icon: 'wifi', label: 'Network'
         })
@@ -187,16 +215,26 @@ Flickable {
         }
         StudioSection {
             heading: 'Sound'; glyph: 'tune'
+            Layout.fillHeight: false
+            Layout.alignment: Qt.AlignTop
             RowLayout {
+                Panels.Chip {
+                    id: styleSelector
+                    checkable: true
+                    text: 'Style: ' + Config.options.audio.mixerStyle + (checked ? ' ▴' : ' ▾')
+                }
+                Panels.Chip { text: 'Preview'; onClicked: Quickshell.execDetached(['qs','-c','ii','ipc','call','volumePopup','open']) }
+            }
+            RowLayout {
+                visible: styleSelector.checked
                 Repeater {
                     model: ['Ink', 'Line', 'Studio']
                     Panels.Chip {
                         required property string modelData
                         text: modelData; selected: Config.options.audio.mixerStyle === modelData
-                        onClicked: Config.setNestedValue('audio.mixerStyle', modelData)
+                        onClicked: { Config.setNestedValue('audio.mixerStyle', modelData); styleSelector.checked = false }
                     }
                 }
-                Panels.Chip { text: 'Preview'; onClicked: Quickshell.execDetached(['qs','-c','ii','ipc','call','volumePopup','open']) }
             }
             StudioSwitch { label: 'Battery sounds'; keyPath: 'sounds.battery'; stateValue: Config.options.sounds.battery }
             StudioSwitch { label: 'Pomodoro sounds'; keyPath: 'sounds.pomodoro'; stateValue: Config.options.sounds.pomodoro }

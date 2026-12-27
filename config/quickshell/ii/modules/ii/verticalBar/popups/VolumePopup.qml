@@ -23,6 +23,7 @@ RailPanel {
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     readonly property string styleName: Config.options.audio.mixerStyle
+    property bool stylesOpen: false
     property bool boost: false
     property bool apps: false
     property string speakerMode: ""
@@ -61,7 +62,7 @@ RailPanel {
         }
         else {
             GlobalFocusGrab.removeDismissable(root)
-            picker = 0; apps = false; boost = false
+            picker = 0; apps = false; boost = false; stylesOpen = false
         }
     }
     Connections {
@@ -239,6 +240,11 @@ RailPanel {
                         font.pixelSize: Typo.header.pixelSize; font.weight: Font.DemiBold
                     }
                     Chip {
+                        text: root.styleName + (root.stylesOpen ? ' ▴' : ' ▾')
+                        Accessible.name: 'Change slider style'
+                        onClicked: root.stylesOpen = !root.stylesOpen
+                    }
+                    Chip {
                         text: Translation.tr("Mixer")
                         onClicked: {
                             Quickshell.execDetached(["sh", "-c", Config.options.apps.volumeMixer])
@@ -248,6 +254,7 @@ RailPanel {
                     Chip { text: "×"; Accessible.name: Translation.tr("Close"); onClicked: root.hide() }
                 }
                 RowLayout {
+                    visible: root.stylesOpen
                     Repeater {
                         model: ["Ink", "Line", "Studio"]
                         Chip {
@@ -255,7 +262,10 @@ RailPanel {
                             Layout.fillWidth: true
                             text: modelData
                             selected: root.styleName === modelData
-                            onClicked: Config.options.audio.mixerStyle = modelData
+                            onClicked: {
+                                Config.setNestedValue('audio.mixerStyle', modelData)
+                                root.stylesOpen = false
+                            }
                         }
                     }
                 }

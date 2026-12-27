@@ -66,7 +66,7 @@ Scope {
     property bool overviewFlight: false
     property int frames: 0
     property int misses: 0
-    readonly property bool canFly: available && InkFx.on('flight')
+    readonly property bool canFly: available && InkFx.flags.flight && (flying || !GlobalStates.capturing)
         && !GlobalStates.osdVolumeOpen && !GlobalStates.osdBrightnessOpen
     onAvailableChanged: if (!available) closeStrip()
     onCanFlyChanged: if (!canFly && flying) closeStrip()
@@ -183,7 +183,7 @@ Scope {
             return
         }
         if (opened) { dismissOverview(); return }
-        if (!canFly) { openStrip(false); return }
+        if (!canFly) { overviewFlight = true; openStrip(false); return }
         if (!prepared) prepare()
         if (!prepared) return
         expire.stop(); prepared = false; opened = true
@@ -334,12 +334,11 @@ Scope {
             MouseArea { anchors.fill: parent; onClicked: stage.dismissOverview() }
             Rectangle {
                 anchors.fill: parent
-                visible: !stage.overviewFlight
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: '#ad141211' }
-                    GradientStop { position: 1; color: '#00141211' }
-                }
+                // Keep the workspace labels legible over unfrozen or timed-out captures.
+                visible: !stage.overviewFlight || !stage.flying || !flightLoader.item?.frozen || stage.progress < 1
+                color: HudTokens.colBackground
+                radius: HudTokens.radiusLarge
+                border.color: HudTokens.edge
             }
             Rectangle {
                 id: marker

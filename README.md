@@ -6,13 +6,148 @@ Press **Super** to see your workspaces, **Super+D** to search and **Super+,** to
 
 The preview combines repository screenshots with a fresh Studio capture. [View Studio at full size](screenshots/studio.webp).
 
+[Mission Control](#mission-control) · [Studio](#move-the-sidebar-and-mission-control) · [Daily controls](#daily-controls) · [Shortcuts](#shortcuts) · [Install](#quick-start-on-a-new-computer) · [Recovery](#recovery)
+
+## Mission Control
+
+**Tap Super to see your workspaces. Hover a stack to see the individual windows inside it.** You can go straight to a specific window without switching workspaces first and then cycling through apps.
+
+Imagine that one workspace contains Brave and Firefox. Its card might show **Brave · 2**. The icon and thumbnail represent the workspace, and **2 counts all its windows**, including Firefox. It doesn't mean two Brave windows or two browser tabs.
+
+```text
+Workspace strip                 Window picker
+┌─────────────────┐             ┌────────────────────────────────┐
+│  Alacritty · 2  │             │ Brave     Project repository   │
+├─────────────────┤   hover     │                                │
+│  Brave     · 2  │ ──────────► │ Firefox   Documentation        │
+├─────────────────┤             └────────────────────────────────┘
+│  Editor         │                  Click a row to focus it
+└─────────────────┘
+```
+
+### Choose a workspace or an individual window
+
+1. **Tap and release Super.** The overview opens beside the rail. Its cards are ordered by workspace number. A stack behind a thumbnail means there is more than one window to choose from.
+2. **Click the large card** to visit the workspace. This is the fast path when you already know where you want to go.
+3. **For a particular window, pause over the stack.** A second panel opens toward the usable part of the screen. It lists individual previews, app names and window titles. Move into this panel and click the row you want. In the example above, choosing Firefox brings the documentation to the front.
+4. **Cancel with Escape** or tap Super again. You can inspect a stack without committing to a workspace change.
+
+The large preview favors a prominent window. The detail list uses focus history, so recently used windows appear first. A short hover delay prevents stacks from expanding as you pass over them. A brief grace period lets you move the pointer from a card into its picker.
+
+| Input | In Mission Control |
+| --- | --- |
+| Left / Up, Right / Down | Move the workspace selection backward or forward. |
+| Enter | Open the selected workspace. |
+| 1–9, 0 | Jump to a numbered workspace; 0 means workspace 10. |
+| Wheel over the overview or click a page dot | Browse pages when there are more than ten groups. |
+| Hover a stack, then click a window row | Focus that exact window, including a second window of the same app. |
+| Escape | Dismiss the overview. |
+
+**Why the overview sometimes looks different:** The shell can prepare the flight animation on Super press and reveal it on release. With reduced motion, it can show the selector without the flight. If capture takes too long, the selector keeps its keyboard selection. Preview availability also depends on the compositor. Fullscreen apps, special workspaces, recording, Presentation mode and open panels can prevent the overview from opening.
+
+**Where it lives:** [Stage and keyboard handling](config/quickshell/ii/modules/ii/verticalBar/InkStage.qml) · [stacked cards](config/quickshell/ii/modules/ii/verticalBar/InkStageCard.qml) · [individual window picker](config/quickshell/ii/modules/ii/verticalBar/InkStageWindows.qml) · [flight animation](config/quickshell/ii/modules/ii/verticalBar/InkStageFlight.qml).
+
 ## Move the sidebar and Mission Control
 
-1. Press **Super+,** and open **Studio → Desktop → Sidebar & Mission Control**.
+1. Press **Super+,**. Studio opens on its own. Find **Desktop → Sidebar & Mission Control**. Use **More settings** to reveal the other pages and **Studio only** to return.
 2. Choose **Left**, **Top**, **Right** or **Bottom**. This activates the Inkit rail and saves the edge. Top and bottom use a horizontal layout. Per-display `inkEdge` overrides take priority.
 3. Tap **Super** to open Mission Control from that edge. Use **Undo position** to restore the previous edge and bar mode. If the rail is hidden, use **Restore rail** or **Ctrl+R** in Studio.
 
 This moves the workspace rail and overview together. The utility sidebars still have their own shortcuts. The configuration key `bar.vertical` selects the Inkit rail even at the top or bottom; `bar.inkEdge` controls its position.
+
+| Studio position | Workspace layout | Window picker opens |
+| --- | --- | --- |
+| Left | Vertical strip on the left | To its right |
+| Right | Vertical strip on the right | To its left |
+| Top | Horizontal strip across the top | Below it |
+| Bottom | Horizontal strip across the bottom | Above it |
+
+![Studio with the four placement controls, scene selector, rail editor and sound options](screenshots/studio.webp)
+
+### Customize a control without editing QML
+
+Under **Rail controls**, choose a zone for Workspaces, Devices, Clock, Music, Power, Volume, Wi-Fi, Bluetooth or Battery. On a vertical rail the zones are **Top / Center / Bottom**. On a horizontal rail they become **Left / Center / Right**. A control at the top therefore moves to the left when you rotate the rail. **Off** removes a button without disabling its service. Select any zone to restore it.
+
+**Add extra Network** creates a second shortcut with a configurable right click. Set it to Bluetooth to control both radios in one spot. **Inspect source** shows the implementation. **Undo** reverses a shortcut or rail visibility edit, while **Undo position** restores the previous edge. See the [module schema](config/quickshell/ii/scripts/ink_schema.py), [example module](config/quickshell/ii/examples/connections-module.json) and [portable theme](config/quickshell/ii/examples/portable-theme.json).
+
+## Daily controls
+
+### Find something without leaving the keyboard
+
+Open **Super+D** or **Super+Space** and start typing. The compact search field expands with results. Enable **Wallpaper clock in search** in Studio if you want the date and wallpaper banner back. Type `>` to switch from normal search to commands.
+
+| Try | Result |
+| --- | --- |
+| `>window firefox` | Match open window titles and activate a result. Use the title of a page or document if the app name isn't in its title. |
+| `>workspace 3` | Find an existing numbered workspace. |
+| `>file notes` | Look for matching entries directly in your home folder. This is a short list, not a recursive disk index. |
+| `>wifi`, `>bluetooth`, `>battery` | Open the corresponding control panel. |
+| `>settings`, `>session` | Open Studio or the session menu. |
+| `>signals` | Browse notification actions grouped by application. Select a specific action or dismissal. |
+| `>dnd` | Toggle Do Not Disturb. The result tells you which state you'll switch to. |
+
+### Desktop tasks and notes
+
+Use the list tabs to separate projects. Select **New list**, enter a name and confirm, then add tasks in the input below the tabs. Click a row once to change its completion state. Double-click the text to edit it in place. Use the trash control to remove a task; **Undo** restores the last removal while available.
+
+If a write fails, **Save failed · Reload** reads the stored list again. The optional assistant accepts a Markdown attachment. Check which provider you have configured before submitting private notes. Normal list editing does not require an AI account.
+
+### Music: from the rail to the desktop player
+
+The small album cover is a control surface. Hover for the title and artist, or use these controls without opening the full player:
+
+| Input on the cover | Action |
+| --- | --- |
+| Left click | Toggle the media popup. |
+| Right click | Play or pause the active player. |
+| Middle click | Skip to the next track. |
+| Scroll | Adjust player volume in five-point steps when supported; otherwise adjust system output. |
+
+On the desktop, click the artwork or expand button below the tasks to enlarge the card. **Pin** keeps it expanded across track changes. The device button cycles players when several MPRIS sources are available. Seek, shuffle, repeat and transport controls depend on the player reporting support.
+
+Open **Lyrics** for the current track. Timed lines follow playback; click one to seek when the player allows it. Plain lyrics remain readable without timing. The lookup uses track metadata and caches results locally. `INK_OFFLINE=1` limits lookups to cached results. Collapse the card to return space to the task list.
+
+### Sound, microphone and on-screen feedback
+
+Select the speaker on the rail. **Studio** is the default segmented slider. Open the style button beside Mixer or in Studio → Sound to switch to **Ink** for a filled track or **Line** for a thin precision slider. The choices collapse after selection. All three use the same PipeWire values. Changing styles doesn't change gain or speaker processing.
+
+- Choose output and microphone independently. Long device lists scroll inside the panel. Adjusting a muted microphone leaves it muted.
+- Expand **Applications** to change an individual playback stream. The shell tracks those mixer rows only while the section is open.
+- **100%** is unity gain, or **0 dB**. The display describes software gain, not room loudness. **Allow >100%** unlocks extra output range up to the configured ceiling. Use **100%** to bring amplified output back down. Closing the panel resets permission to increase gain, not the actual volume.
+- **Clarity / Bypass** appears only when a local speaker-processing hook reports support. Studio's battery, timer and notification sounds are separate switches.
+- Volume feedback sits beside the rail. Brightness appears at the lower center of the focused display. Caps Lock uses a brief compact label.
+
+### Wallpaper picker and adaptive color
+
+Press **Super+W**. In the local grid, use the arrow keys to move and Enter to apply. Press `/` to filter, **Ctrl+L** to focus the path, **Alt+Up** for the parent folder, or **Alt+Left / Right** for history. **Ctrl+V** accepts a copied file URL when available. Escape closes the picker.
+
+Online discovery is separate from local browsing. The wallpaper supplies the shell's base hue. Album sync can temporarily shift the accent during playback. For a consistent palette across different artwork, use the fixed theme. Application themes are separate exports; an app may need to reload its settings before it adopts a new palette.
+
+### Devices, privacy and notifications
+
+Open **Devices → Set up** first. Pair a phone using the configured helper or connect it over USB, then choose **Check connection**. **Connected** becomes available when a provider reports a reachable device. Phone controls and desktop terminal/SFTP actions are gated separately. A desktop being online does not imply the phone is paired. Pairing, SSH aliases and peer addresses are configured locally.
+
+The notification center groups history by app. Expand a group to read messages and use actions supplied by that app. Do Not Disturb quiets interruptions. Presentation mode also conceals the contents of notification history and hides desktop telemetry. For a deliberate screen share, select Presentation before sharing rather than relying on automatic capture detection.
+
+### Scenes and resource use
+
+| Scene | When to use it |
+| --- | --- |
+| Auto | Follow capture, power saver, game-layer state, configured app/workspace matches, battery and playback, in that order. |
+| Standard | Keep the normal layout instead of following scene changes. System power-saving and accessibility preferences still apply. |
+| Development / Music | Select a named working context or let an assigned workspace or active player select it. These modes retain the usual controls. |
+| Gaming | Suspend background sampling and quiet ordinary notifications. |
+| Focus | Suppress routine interruptions while keeping critical notifications eligible. |
+| Presentation | Conceal notification content and desktop telemetry. |
+| Battery | Reduce background sampling and visual effects. The manual preset also requests reduced motion. |
+
+Run `qs -c ii ipc call inkScene status` to see the active scene, selection reason, sampling state and motion policy. Use `qs -c ii ipc call inkStage status` to inspect overview availability, selection, page and capture state without changing workspace.
+
+### Session menu
+
+Use the power icon for Lock, Sleep, Logout, Shutdown and Reboot. **More** reveals Task Manager, Hibernate, Suspend then hibernate and firmware reboot. Escape closes the menu. Logout and firmware reboot require a second press; shutdown and reboot follow the confirmation preference. Hardware and system policy determine whether sleep states and firmware reboot are available.
+
+The download notice appears only while a `.part` or `.crdownload` file is growing in the configured Downloads directory. A stale partial file or unrelated background request won't trigger it. Downloads that write directly to another path or preallocate their entire file may not be detected.
 
 ### What's new in Inkit
 

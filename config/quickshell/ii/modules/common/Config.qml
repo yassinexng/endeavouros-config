@@ -235,7 +235,7 @@ Singleton {
             }
 
             property JsonObject audio: JsonObject {
-                property string mixerStyle: "Ink"
+                property string mixerStyle: "Studio"
                 // Values in %
                 property JsonObject protection: JsonObject {
                     // Prevent sudden bangs
@@ -322,6 +322,17 @@ Singleton {
 
             property JsonObject bar: JsonObject {
                 property string inkEdge: "left"
+                property JsonObject controls: JsonObject {
+                    property string volume: "end"
+                    property string wifi: "end"
+                    property string bluetooth: "end"
+                    property string battery: "end"
+                    property string clock: "center"
+                    property string media: "center"
+                    property string session: "center"
+                    property string privacy: "start"
+                    property string workspaces: "start"
+                }
                 property JsonObject autoHide: JsonObject {
                     property bool enable: false
                     property int hoverRegionWidth: 2

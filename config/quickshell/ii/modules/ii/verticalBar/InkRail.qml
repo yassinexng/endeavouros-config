@@ -17,6 +17,13 @@ Item {
     required property var dock
     required property InkStage controller
     readonly property bool across: dock.horizontal
+    readonly property var positions: Config.options.bar.controls
+    function groupFor(position) {
+        if (position === 'start') return leading
+        if (position === 'center') return middle
+        if (position === 'end') return ending
+        return parked
+    }
     readonly property int length: across ? width : height
     implicitWidth: 54
     readonly property var monitor: Hyprland.monitorFor(rail.QsWindow.window?.screen ?? Quickshell.screens[0])
@@ -65,17 +72,24 @@ Item {
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        readonly property real before: workspaces.span + privacy.span + 32
+        readonly property real before: leading.length + 16
         readonly property real after: ending.length + 16
         readonly property real span: Math.max(rail.length, before + middle.length + after)
         contentWidth: rail.across ? span : width
         contentHeight: rail.across ? height : span
 
+    Item { id: parked; visible: false; enabled: false }
+    RailGroup {
+        id: leading
+        horizontal: rail.across
+        x: horizontal ? 12 : (track.width-width)/2
+        y: horizontal ? (track.height-height)/2 : 12
+        spacing: 12
+    }
     Rectangle {
         id: privacy
+        parent: rail.groupFor(rail.positions.privacy)
         readonly property int span: expanded ? 154 : 40
-        x: rail.across ? workspaces.span + 24 : (track.width-width)/2
-        y: rail.across ? (track.height-height)/2 : workspaces.span + 24
         width: rail.across ? span : 40
         height: rail.across ? 40 : span
         radius: 20
@@ -134,9 +148,9 @@ Item {
 
     Item {
         id: workspaces
+        parent: rail.groupFor(rail.positions.workspaces)
+        z: -1
         readonly property int span: rail.step * rail.slotCount
-        x: rail.across ? 12 : 0
-        y: rail.across ? 0 : 12
         width: rail.across ? span : track.width
         height: rail.across ? track.height : span
         Rectangle {
@@ -214,6 +228,7 @@ Item {
         spacing: 4
     MouseArea {
         id: clock
+        parent: rail.groupFor(rail.positions.clock)
         width: rail.across ? 88 : 44
         height: rail.across ? 44 : 72
         hoverEnabled: true
@@ -255,6 +270,7 @@ Item {
     StudioButtons { popupActions: rail.popupActions }
     Item {
         id: mediaButton
+        parent: rail.groupFor(rail.positions.media)
         width: 46; height: 46
         CircularProgress {
             anchors.centerIn: parent
@@ -306,6 +322,7 @@ Item {
         }
     }
     RailAction {
+        parent: rail.groupFor(rail.positions.session)
         glyph: "power_settings_new"; label: "Session controls"
         selected: GlobalStates.sessionOpen
         onClicked: GlobalStates.sessionOpen = !GlobalStates.sessionOpen
@@ -319,6 +336,7 @@ Item {
         y: horizontal ? (track.height-height)/2 : track.span-length-9
         StudioButtons { group: 'end'; popupActions: rail.popupActions }
         RailControl {
+            parent: rail.groupFor(rail.positions.volume)
             readonly property var output: Audio.sink?.audio
             readonly property int level: Math.round((output?.volume ?? 0) * 100)
             label: !output ? "Audio mixer" : output.muted ? "Volume · Muted" : `Volume · ${level}%`
@@ -328,6 +346,7 @@ Item {
             onActivate: GlobalStates.volumePopupOpen = !GlobalStates.volumePopupOpen
         }
         RailControl {
+            parent: rail.groupFor(rail.positions.wifi)
             label: !Network.wifiEnabled ? "Wi-Fi off" : Network.wifiConnecting ? "Connecting…" : Network.active ? `${Network.active.ssid} · ${Network.active.strength}%` : Network.wifiScanning ? "Scanning…" : "Wi-Fi · Disconnected"
             selected: GlobalStates.wifiPopupOpen
             glyph: !Network.wifiEnabled ? "wifi_off" : !Network.active ? "wifi_find" : Network.active.strength < 35 ? "wifi_1_bar" : Network.active.strength < 65 ? "wifi_2_bar" : "wifi"
@@ -335,6 +354,7 @@ Item {
             onActivate: rail.popupActions.wifi()
         }
         RailControl {
+            parent: rail.groupFor(rail.positions.bluetooth)
             label: "Bluetooth · " + (BluetoothStatus.connected ? "Connected" : BluetoothStatus.enabled ? "On" : "Off")
             selected: GlobalStates.bluetoothPopupOpen
             glyph: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
@@ -343,6 +363,7 @@ Item {
         }
         RailControl {
             id: battery
+            parent: rail.groupFor(rail.positions.battery)
             label: Battery.available ? `${Math.round(Battery.percentage * 100)}% · ${Battery.isCharging ? "Charging" : "Power profiles"}` : "Power profiles"
             selected: GlobalStates.batteryPopupOpen
             glyph: ""

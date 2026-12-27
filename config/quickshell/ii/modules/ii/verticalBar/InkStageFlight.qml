@@ -30,7 +30,7 @@ PanelWindow {
         travel.stop()
         restoring = goal === 0
         const remaining = Math.abs(goal-progress)
-        if (remaining < .0001) {
+        if (remaining < .0001 || !InkFx.allowed) {
             progress = goal
             if (restoring) finished()
             return

@@ -66,6 +66,21 @@ class Store:
         good = self.state / 'good.json'
         stage = self.state / 'stage.json'
         raw = self.path.read_bytes() if self.path.exists() else b'{}'
+        # A truncated file can leave every Studio control disabled. Recover only
+        # an empty file, never replace a nonempty document that fails validation.
+        if action == 'sync' and not raw.strip():
+            for saved in (undo, good):
+                if not saved.is_file():
+                    continue
+                try:
+                    restored = migrate(parse(saved.read_bytes()))
+                except ValueError:
+                    continue
+                if self.path.read_bytes() != raw:
+                    raise ValueError('Settings changed during recovery')
+                raw = encode(restored)
+                atomic(self.path, raw)
+                break
         revision = hashlib.sha256(raw).hexdigest()
         if action in ('restore', 'undo', 'recover'):
             if action == 'recover':
